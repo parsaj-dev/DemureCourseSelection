@@ -1,10 +1,10 @@
 name: Deploy
+
 on:
   push:
     branches:
       - main
 
-# Add this permissions block
 permissions:
   contents: write
 
@@ -18,11 +18,13 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
+      - name: Enable Corepack
+        run: corepack enable
       - name: Install dependencies
-        uses: bahmutov/npm-install@v1
+        run: yarn install --immutable
       - name: Build project
-        run: npm run build
+        run: yarn build
       - name: Upload production-ready build files
         uses: actions/upload-artifact@v4
         with:
