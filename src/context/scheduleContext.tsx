@@ -47,6 +47,7 @@ export function ScheduleProvider({ children }: { children: React.ReactNode }) {
   return <ScheduleContext.Provider value={value}>{children}</ScheduleContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useSchedule() {
   const context = useContext(ScheduleContext);
   if (context === undefined) {

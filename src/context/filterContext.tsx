@@ -24,6 +24,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useFilters() {
   const context = useContext(FilterContext);
   if (!context) {
