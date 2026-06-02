@@ -1,4 +1,5 @@
 import type { Course, Section } from '../domain/types';
+import type { ScoreBreakdown } from './scoring';
 
 // A schedule pairs each chosen section with the course it satisfies, so the UI can label
 // and color it without carrying the full Course around.
@@ -18,10 +19,19 @@ export interface Schedule {
   courseCount: number;
 }
 
+// A schedule the engine has graded and ranked.
+export interface ScoredSchedule extends Schedule {
+  score: number;
+  breakdown: ScoreBreakdown;
+}
+
 export interface GenerateResult {
-  schedules: Schedule[];
+  schedules: ScoredSchedule[];
   stats: {
-    total: number;
+    // How many complete schedules were evaluated (excludes branches cut by pruning).
+    evaluated: number;
+    // How many are returned (capped at the engine's topK).
+    returned: number;
     courseIds: string[];
   };
 }

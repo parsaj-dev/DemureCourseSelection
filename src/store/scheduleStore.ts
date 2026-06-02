@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Course } from '../domain/types';
-import { generateSchedules } from '../scheduling/generator';
+import { generateSchedules } from '../scheduling/engine';
 import { defaultFilters, type ScheduleFilters } from '../scheduling/filters';
 import type { GenerateResult } from '../scheduling/types';
 

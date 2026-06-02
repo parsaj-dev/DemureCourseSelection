@@ -16,6 +16,8 @@ const result: GenerateResult = {
   schedules: [
     {
       courseCount: 1,
+      score: 1000,
+      breakdown: { coverage: 1, gaps: 1, daysOff: 0.8, timeOfDay: 1, delivery: 1 },
       entries: [
         {
           course: { id: 'A', code: 'CPRG 305', name: 'Software Testing' },
@@ -28,7 +30,7 @@ const result: GenerateResult = {
       ],
     },
   ],
-  stats: { total: 1, courseIds: ['A'] },
+  stats: { evaluated: 1, returned: 1, courseIds: ['A'] },
 };
 
 describe('CalendarView', () => {
@@ -44,7 +46,8 @@ describe('CalendarView', () => {
   it('renders the generated schedule with its combination counter', () => {
     useScheduleStore.setState({ result, currentIndex: 0 });
     renderView();
-    expect(screen.getByText(/Showing combination 1 of 1/)).toBeInTheDocument();
-    expect(screen.getByText(/1 courses selected/)).toBeInTheDocument();
+    expect(screen.getByText(/Schedule 1 of 1, best first/)).toBeInTheDocument();
+    expect(screen.getByText(/1 courses/)).toBeInTheDocument();
+    expect(screen.getByText(/Best match/)).toBeInTheDocument();
   });
 });

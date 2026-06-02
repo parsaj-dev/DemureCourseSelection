@@ -3,12 +3,13 @@ import { Calendar, dayjsLocalizer } from 'react-big-calendar';
 import dayjs from 'dayjs';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
-import { Stack, Group, Button, Text, Alert, useMantineColorScheme } from '@mantine/core';
+import { Stack, Group, Button, Text, Alert, Badge, useMantineColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconChevronLeft, IconChevronRight, IconCheck } from '@tabler/icons-react';
+import { IconChevronLeft, IconChevronRight, IconCheck, IconStar } from '@tabler/icons-react';
 import { useScheduleStore } from '../../store/scheduleStore';
 import { formatTime12h } from '../../domain/time';
 import { DAYS_OF_WEEK, type MeetingDelivery } from '../../domain/types';
+import { softQualityPercent } from '../../scheduling/scoring';
 import { courseColors, nord } from '../../theme/nord';
 
 // Start weeks on Monday so the weekday columns read left to right as expected.
@@ -196,12 +197,26 @@ function CalendarView() {
             Next
           </Button>
           <Text size="sm" c="dimmed">
-            Showing combination {currentIndex + 1} of {total}
+            Schedule {currentIndex + 1} of {total}, best first
           </Text>
         </Group>
-        <Text size="sm" fw={500}>
-          {schedule.courseCount} courses selected
-        </Text>
+        <Group gap="xs">
+          {currentIndex === 0 && (
+            <Badge
+              variant="light"
+              color={isDark ? nord.yellow : nord.frost3}
+              leftSection={<IconStar size={12} />}
+            >
+              Best match
+            </Badge>
+          )}
+          <Badge variant="light" color={isDark ? nord.frost1 : nord.frost3}>
+            {softQualityPercent(schedule.breakdown)}% match
+          </Badge>
+          <Text size="sm" fw={500}>
+            {schedule.courseCount} courses
+          </Text>
+        </Group>
       </Group>
 
       <style>{calendarThemeStyle}</style>
