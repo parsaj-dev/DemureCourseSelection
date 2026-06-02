@@ -6,6 +6,7 @@ import {
   IconFileText,
   IconCopy,
   IconCheck,
+  IconPhoto,
 } from '@tabler/icons-react';
 import type { ScheduleEntry } from '../../scheduling/types';
 import { scheduleToIcs } from '../../export/ics';
@@ -15,10 +16,12 @@ import { downloadTextFile } from '../../lib/file';
 interface ExportMenuProps {
   entries: ScheduleEntry[];
   color?: string;
+  // Optional image export, supplied where a rendered calendar is available to capture.
+  onSaveImage?: () => void;
 }
 
 // Export actions for a single schedule, shared by the calendar and the saved-schedules view.
-export function ExportMenu({ entries, color }: ExportMenuProps) {
+export function ExportMenu({ entries, color, onSaveImage }: ExportMenuProps) {
   const copyCrns = () => {
     const crns = scheduleCrns(entries);
     if (crns.length === 0) {
@@ -66,6 +69,11 @@ export function ExportMenu({ entries, color }: ExportMenuProps) {
         <Menu.Item leftSection={<IconCopy size={14} />} onClick={copyCrns}>
           Copy all CRNs
         </Menu.Item>
+        {onSaveImage && (
+          <Menu.Item leftSection={<IconPhoto size={14} />} onClick={onSaveImage}>
+            Picture (.png)
+          </Menu.Item>
+        )}
       </Menu.Dropdown>
     </Menu>
   );

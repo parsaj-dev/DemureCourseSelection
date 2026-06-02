@@ -1,5 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useDisclosure } from '@mantine/hooks';
+import { toPng } from 'html-to-image';
 import { Calendar, dayjsLocalizer } from 'react-big-calendar';
 import dayjs from 'dayjs';
 import updateLocale from 'dayjs/plugin/updateLocale';
@@ -67,6 +68,25 @@ function CalendarView() {
   const favorites = useScheduleStore((s) => s.favorites);
   const toggleFavorite = useScheduleStore((s) => s.toggleFavorite);
   const [listOpened, listHandlers] = useDisclosure(false);
+  const calendarRef = useRef<HTMLDivElement>(null);
+
+  const saveImage = () => {
+    if (!calendarRef.current) return;
+    toPng(calendarRef.current, { backgroundColor: isDark ? nord.night0 : nord.snow2 })
+      .then((dataUrl) => {
+        const anchor = document.createElement('a');
+        anchor.href = dataUrl;
+        anchor.download = 'schedule.png';
+        anchor.click();
+      })
+      .catch(() =>
+        notifications.show({
+          title: 'Export failed',
+          message: 'Could not render image',
+          color: 'red',
+        }),
+      );
+  };
 
   const total = result?.schedules.length ?? 0;
   const schedule = result?.schedules[currentIndex] ?? null;
@@ -252,7 +272,11 @@ function CalendarView() {
           >
             {isSaved ? 'Saved' : 'Save'}
           </Button>
-          <ExportMenu entries={schedule.entries} color={isDark ? nord.frost1 : nord.frost3} />
+          <ExportMenu
+            entries={schedule.entries}
+            color={isDark ? nord.frost1 : nord.frost3}
+            onSaveImage={saveImage}
+          />
         </Group>
       </Group>
 
@@ -279,7 +303,7 @@ function CalendarView() {
       </Group>
 
       <style>{calendarThemeStyle}</style>
-      <div style={{ height: '700px' }}>
+      <div ref={calendarRef} style={{ height: '700px' }}>
         <Calendar
           localizer={localizer}
           events={events}
