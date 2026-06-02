@@ -11,20 +11,26 @@ being reworked into a general, school-agnostic scheduler.
 
 ## Features
 
-- Upload course section data and pick which courses you want.
-- Generate every conflict-free combination of sections.
-- Browse results in a weekly calendar with light/dark themes.
+- Get course data in several ways: upload a CSV or JSON file, paste CSV, enter courses by
+  hand, or load bundled sample data to try it instantly.
+- Two CSV formats: a flexible generic format (any school, variable meetings) and a SAIT
+  course-export preset.
+- Conflict-free schedules ranked best-first by a weighted score (course coverage, gaps,
+  days off, time-of-day fit, delivery fit).
+- Browse results in a weekly calendar with light/dark themes; a match-quality badge shows
+  how good each schedule is.
 - Filter by delivery mode, time of day, compactness, and days off.
-- Click a class to copy its registration number (CRN).
+- Your entered data, selection, and preferences persist across refreshes.
+- Export your dataset to JSON, download a CSV template, or click a class to copy its
+  registration number.
 
-Planned (see roadmap): manual and paste-based data entry, a weighted ranking engine,
-exportable schedules (ICS/PNG/CSV), saved favorites, and school presets.
+Planned (see roadmap): exportable schedules (ICS/PNG/CSV), saved favorites, more filters.
 
 ## Tech stack
 
 - React 18 + TypeScript + Vite
-- Mantine 7 for components, TailwindCSS for layout utilities
-- Zustand for state (planned), dayjs for dates
+- Mantine 7 for components, TailwindCSS for layout utilities (polish phase)
+- Zustand for state (with localStorage persistence), dayjs for dates
 - Vitest + React Testing Library for unit/component tests, Cypress for e2e
 
 ## Getting started
@@ -55,20 +61,36 @@ The dev server runs at http://localhost:5173/SaitDemureSelection/.
 | `yarn e2e`           | Start the dev server and run Cypress headless |
 | `yarn e2e:open`      | Start the dev server and open Cypress         |
 
-## Course data format
+## Course data formats
 
-Until the flexible importer lands, the app accepts a CSV with this exact header:
+### Generic CSV (recommended)
+
+One row per meeting, columns matched by header name (order is flexible, extra columns are
+ignored). A section can have any number of meetings; rows sharing a code and section are
+grouped together. Download a starter file from the app with the "CSV template" button.
+
+```
+Course,Code,Section,Day,Start,End,Delivery,Instructor,Location
+Intro to Programming,CS 101,A01,Monday,09:00,10:00,In-person,Dr. Smith,Room 200
+Intro to Programming,CS 101,A01,Wednesday,09:00,10:00,Online,Dr. Smith,
+```
+
+Times are 24-hour `HH:MM`, days are full names (`Monday`), and delivery is `In-person` or
+`Online` (a few synonyms like `in person` and `f2f` are accepted).
+
+### SAIT course export (preset)
+
+The app also reads the SAIT export format, which packs two meetings per row:
 
 ```
 CourseName,Subject,CourseCode,FirstMeetingDay,FirstMeetingTime,FirstMeetingType,SecondMeetingDay,SecondMeetingTime,SecondMeetingType,CRN
-```
-
-Each row is one section with two weekly meetings. Times use 24-hour `HH:MM-HH:MM` ranges,
-days are full names (`Monday`), and meeting type is `Online` or `In-person`. Example:
-
-```
 Software Testing and Deployment,CPRG,305,Monday,13:00-14:50,Online,Thursday,13:00-14:50,In-person,30922
 ```
+
+### JSON
+
+Export the current dataset to JSON from the app and re-import it later. The shape mirrors
+the in-memory model (`{ "courses": [ { "id", "code", "name", "sections": [...] } ] }`).
 
 ## Testing
 
