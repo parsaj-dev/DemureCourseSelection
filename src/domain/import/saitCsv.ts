@@ -5,6 +5,7 @@
 import type { Course, DayOfWeek, MeetingDelivery, Section } from '../types';
 import { DAYS_OF_WEEK } from '../types';
 import { isValidTime, timeToMinutes } from '../time';
+import { parseCsvRows } from './csv';
 
 export interface SaitCsvResult {
   courses: Course[];
@@ -35,21 +36,17 @@ function parseTimeRange(range: string): { start: string; end: string } | null {
 export function parseSaitCsv(csvContent: string): SaitCsvResult {
   const errors: string[] = [];
 
-  const lines = csvContent
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
-
-  if (lines.length === 0 || lines[0] !== EXPECTED_HEADER) {
+  const rows = parseCsvRows(csvContent);
+  if (rows.length === 0 || rows[0].map((f) => f.trim()).join(',') !== EXPECTED_HEADER) {
     return { courses: [], errors: ['Invalid CSV header format'] };
   }
 
   const coursesById = new Map<string, Course>();
   const seenCrns = new Set<string>();
 
-  for (let i = 1; i < lines.length; i++) {
+  for (let i = 1; i < rows.length; i++) {
     const lineNumber = i + 1;
-    const fields = lines[i].split(',');
+    const fields = rows[i].map((f) => f.trim());
 
     if (fields.length !== 10) {
       errors.push(`Line ${lineNumber}: expected 10 fields, got ${fields.length}`);
