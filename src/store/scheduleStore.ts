@@ -31,6 +31,7 @@ interface ScheduleState {
   removeFavorite: (signature: string) => void;
   generate: () => GenerateResult;
   clearResult: () => void;
+  setIndex: (index: number) => void;
   goNext: () => void;
   goPrev: () => void;
 }
@@ -141,6 +142,13 @@ export const useScheduleStore = create<ScheduleState>()(
       },
 
       clearResult: () => set({ result: null, currentIndex: 0 }),
+
+      setIndex: (index) =>
+        set((state) => {
+          const total = state.result?.schedules.length ?? 0;
+          if (total === 0) return { currentIndex: 0 };
+          return { currentIndex: Math.max(0, Math.min(index, total - 1)) };
+        }),
 
       goNext: () =>
         set((state) => {

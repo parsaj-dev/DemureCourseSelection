@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useDisclosure } from '@mantine/hooks';
 import { Calendar, dayjsLocalizer } from 'react-big-calendar';
 import dayjs from 'dayjs';
 import updateLocale from 'dayjs/plugin/updateLocale';
@@ -13,6 +14,7 @@ import {
   IconStarFilled,
   IconLock,
   IconLockOpen,
+  IconList,
 } from '@tabler/icons-react';
 import { useScheduleStore } from '../../store/scheduleStore';
 import { formatTime12h } from '../../domain/time';
@@ -20,6 +22,7 @@ import { DAYS_OF_WEEK, type MeetingDelivery } from '../../domain/types';
 import { softQualityPercent } from '../../scheduling/scoring';
 import { scheduleSignature } from '../../scheduling/types';
 import { ExportMenu } from '../Schedule/ExportMenu';
+import { ScheduleListDrawer } from '../Schedule/ScheduleListDrawer';
 import { courseColors, nord } from '../../theme/nord';
 
 // Start weeks on Monday so the weekday columns read left to right as expected.
@@ -63,6 +66,7 @@ function CalendarView() {
   const toggleLock = useScheduleStore((s) => s.toggleLock);
   const favorites = useScheduleStore((s) => s.favorites);
   const toggleFavorite = useScheduleStore((s) => s.toggleFavorite);
+  const [listOpened, listHandlers] = useDisclosure(false);
 
   const total = result?.schedules.length ?? 0;
   const schedule = result?.schedules[currentIndex] ?? null;
@@ -185,6 +189,11 @@ function CalendarView() {
 
   return (
     <Stack gap="md">
+      <ScheduleListDrawer
+        opened={listOpened}
+        onClose={listHandlers.close}
+        accent={isDark ? nord.frost1 : nord.frost3}
+      />
       <Group justify="space-between" align="center">
         <Group>
           <Button
@@ -206,6 +215,14 @@ function CalendarView() {
             w="7rem"
           >
             Next
+          </Button>
+          <Button
+            leftSection={<IconList size={14} />}
+            onClick={listHandlers.open}
+            variant="subtle"
+            color={isDark ? nord.frost1 : nord.frost3}
+          >
+            Browse all
           </Button>
           <Text size="sm" c="dimmed">
             Schedule {currentIndex + 1} of {total}, best first

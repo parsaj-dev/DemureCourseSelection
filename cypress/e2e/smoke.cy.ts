@@ -28,4 +28,29 @@ describe('App smoke', () => {
     cy.contains('Best match').should('be.visible');
     cy.contains(/Schedule 1 of/).should('be.visible');
   });
+
+  it('saves a schedule and lists it under the Saved tab', () => {
+    cy.contains('Sample').click();
+    cy.contains('button', 'Load sample data').click();
+    cy.contains('button', 'Generate Possible Schedules').click();
+
+    cy.contains('[role="tab"]', 'Calendar View').click();
+    // Match the star button exactly so it is not confused with the "Saved" tab.
+    cy.contains('button', /^Save$/).click();
+    cy.contains('[role="tab"]', 'Saved (1)').click();
+
+    cy.contains('button', 'Remove').should('be.visible');
+    cy.contains('1 saved schedule').should('be.visible');
+  });
+
+  it('browses all ranked schedules from the drawer', () => {
+    cy.contains('Sample').click();
+    cy.contains('button', 'Load sample data').click();
+    cy.contains('button', 'Generate Possible Schedules').click();
+
+    cy.contains('[role="tab"]', 'Calendar View').click();
+    cy.contains('button', 'Browse all').click();
+    cy.contains('All schedules').should('be.visible');
+    cy.contains('button', 'Viewing').should('be.visible');
+  });
 });
