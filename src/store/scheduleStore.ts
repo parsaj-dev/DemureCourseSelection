@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import type { Course } from '../domain/types';
+import type { Course, Section } from '../domain/types';
 import { generateSchedules } from '../scheduling/engine';
 import { defaultFilters, type ScheduleFilters } from '../scheduling/filters';
 import type { GenerateResult } from '../scheduling/types';
@@ -14,6 +14,8 @@ interface ScheduleState {
 
   // Replace the loaded dataset; everything downstream (selection, result) resets.
   loadCourses: (courses: Course[]) => void;
+  // Merge a manually built section into the dataset, creating the course if needed.
+  addSection: (course: { code: string; name: string }, section: Section) => void;
   clearCourses: () => void;
   toggleCourse: (id: string) => void;
   setFilters: (filters: ScheduleFilters) => void;
@@ -48,6 +50,22 @@ export const useScheduleStore = create<ScheduleState>()(
           selectedCourseIds: new Set(courses.map((c) => c.id)),
           result: null,
           currentIndex: 0,
+        }),
+
+      addSection: (courseInput, section) =>
+        set((state) => {
+          const courseId = courseInput.code.replace(/\s+/g, '').toUpperCase();
+          const courses = state.courses.map((c) => ({ ...c, sections: [...c.sections] }));
+          let course = courses.find((c) => c.id === courseId);
+          if (!course) {
+            course = { id: courseId, code: courseInput.code, name: courseInput.name, sections: [] };
+            courses.push(course);
+          }
+          course.sections.push(section);
+
+          const selectedCourseIds = new Set(state.selectedCourseIds);
+          selectedCourseIds.add(courseId);
+          return { courses, selectedCourseIds, result: null, currentIndex: 0 };
         }),
 
       clearCourses: () =>

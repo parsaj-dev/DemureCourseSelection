@@ -21,6 +21,7 @@ import {
   IconAlertCircle,
   IconCheck,
 } from '@tabler/icons-react';
+import ManualEntry from './ManualEntry';
 import { parseGenericCsv } from '../../domain/import/genericCsv';
 import { parseSaitCsv } from '../../domain/import/saitCsv';
 import { exportCoursesToJson, importCoursesFromJson } from '../../domain/import/json';
@@ -29,7 +30,7 @@ import type { Course } from '../../domain/types';
 import { useScheduleStore } from '../../store/scheduleStore';
 import { downloadTextFile } from '../../lib/file';
 
-type Mode = 'upload' | 'paste' | 'sample';
+type Mode = 'upload' | 'paste' | 'manual' | 'sample';
 type CsvFormat = 'generic' | 'sait';
 
 interface ImportOutcome {
@@ -131,6 +132,7 @@ function DataSourcePanel() {
         data={[
           { value: 'upload', label: 'Upload' },
           { value: 'paste', label: 'Paste' },
+          { value: 'manual', label: 'Manual' },
           { value: 'sample', label: 'Sample' },
         ]}
       />
@@ -169,6 +171,8 @@ function DataSourcePanel() {
           </Group>
         </Stack>
       )}
+
+      {mode === 'manual' && <ManualEntry />}
 
       {mode === 'sample' && (
         <Stack gap="sm">

@@ -87,4 +87,26 @@ describe('scheduleStore', () => {
     expect(persisted.selectedCourseIds.sort()).toEqual(['A', 'B']);
     expect(persisted.result).toBeUndefined();
   });
+
+  it('merges a manually added section into a new or existing course', () => {
+    const make = (id: string) => ({
+      id,
+      meetings: [
+        { day: 'Monday' as const, start: '09:00', end: '10:00', delivery: 'Online' as const },
+      ],
+    });
+
+    const store = useScheduleStore.getState();
+    store.addSection({ code: 'CS 101', name: 'Intro' }, make('s1'));
+    let state = useScheduleStore.getState();
+    expect(state.courses).toHaveLength(1);
+    expect(state.courses[0].id).toBe('CS101');
+    expect(state.selectedCourseIds.has('CS101')).toBe(true);
+
+    // Same code (whitespace and case insensitive) appends rather than duplicating.
+    useScheduleStore.getState().addSection({ code: 'cs101', name: 'Intro' }, make('s2'));
+    state = useScheduleStore.getState();
+    expect(state.courses).toHaveLength(1);
+    expect(state.courses[0].sections).toHaveLength(2);
+  });
 });
