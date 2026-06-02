@@ -26,13 +26,12 @@ being reworked into a general, school-agnostic scheduler.
 - Export a schedule to a calendar file (.ics), a spreadsheet (.csv), or copy all CRNs.
 - Your entered data, selection, preferences, pins, and saved schedules persist across
   refreshes. Export your whole dataset to JSON or download a CSV template.
-
-Planned (see roadmap): PNG export, visual polish, and accessibility passes.
+- Export the calendar itself as a PNG image. Responsive layout with light and dark themes.
 
 ## Tech stack
 
 - React 18 + TypeScript + Vite
-- Mantine 7 for components, TailwindCSS for layout utilities (polish phase)
+- Mantine 7 for components, TailwindCSS (v4, utilities only) for layout
 - Zustand for state (with localStorage persistence), dayjs for dates
 - Vitest + React Testing Library for unit/component tests, Cypress for e2e
 
