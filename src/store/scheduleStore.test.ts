@@ -31,13 +31,15 @@ const courses: Course[] = [
   },
 ];
 
-const reset = () =>
+const reset = () => {
+  localStorage.clear();
   useScheduleStore.setState({
     courses: [],
     selectedCourseIds: new Set(),
     result: null,
     currentIndex: 0,
   });
+};
 
 describe('scheduleStore', () => {
   beforeEach(reset);
@@ -71,5 +73,18 @@ describe('scheduleStore', () => {
     expect(useScheduleStore.getState().currentIndex).toBe(1);
     useScheduleStore.getState().goNext();
     expect(useScheduleStore.getState().currentIndex).toBe(1);
+  });
+
+  it('persists the dataset and selection to localStorage but not the result', () => {
+    const store = useScheduleStore.getState();
+    store.loadCourses(courses);
+    store.generate();
+
+    const raw = localStorage.getItem('demure-course-selection');
+    expect(raw).not.toBeNull();
+    const persisted = JSON.parse(raw!).state;
+    expect(persisted.courses).toHaveLength(2);
+    expect(persisted.selectedCourseIds.sort()).toEqual(['A', 'B']);
+    expect(persisted.result).toBeUndefined();
   });
 });

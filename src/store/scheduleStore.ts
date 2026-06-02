@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Course } from '../domain/types';
 import { generateSchedules } from '../scheduling/engine';
 import { defaultFilters, type ScheduleFilters } from '../scheduling/filters';
@@ -23,51 +24,83 @@ interface ScheduleState {
   goPrev: () => void;
 }
 
-export const useScheduleStore = create<ScheduleState>((set, get) => ({
-  courses: [],
-  selectedCourseIds: new Set(),
-  filters: defaultFilters,
-  result: null,
-  currentIndex: 0,
+// What gets written to localStorage. The generated result and the current index are derived
+// and cheap to recompute, so they are left out; the entered dataset, the selection, and the
+// preferences are what the user does not want to retype after a refresh.
+interface PersistedState {
+  courses: Course[];
+  selectedCourseIds: string[];
+  filters: ScheduleFilters;
+}
 
-  loadCourses: (courses) =>
-    set({
-      courses,
-      selectedCourseIds: new Set(courses.map((c) => c.id)),
+export const useScheduleStore = create<ScheduleState>()(
+  persist(
+    (set, get) => ({
+      courses: [],
+      selectedCourseIds: new Set(),
+      filters: defaultFilters,
       result: null,
       currentIndex: 0,
+
+      loadCourses: (courses) =>
+        set({
+          courses,
+          selectedCourseIds: new Set(courses.map((c) => c.id)),
+          result: null,
+          currentIndex: 0,
+        }),
+
+      clearCourses: () =>
+        set({ courses: [], selectedCourseIds: new Set(), result: null, currentIndex: 0 }),
+
+      toggleCourse: (id) =>
+        set((state) => {
+          const next = new Set(state.selectedCourseIds);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          return { selectedCourseIds: next, result: null, currentIndex: 0 };
+        }),
+
+      setFilters: (filters) => set({ filters, result: null, currentIndex: 0 }),
+
+      setFiltersEnabled: (enabled) =>
+        set((state) => ({ filters: { ...state.filters, isEnabled: enabled }, result: null })),
+
+      generate: () => {
+        const { courses, selectedCourseIds, filters } = get();
+        const result = generateSchedules(courses, selectedCourseIds, filters);
+        set({ result, currentIndex: 0 });
+        return result;
+      },
+
+      clearResult: () => set({ result: null, currentIndex: 0 }),
+
+      goNext: () =>
+        set((state) => {
+          const total = state.result?.schedules.length ?? 0;
+          return { currentIndex: Math.min(state.currentIndex + 1, Math.max(total - 1, 0)) };
+        }),
+
+      goPrev: () => set((state) => ({ currentIndex: Math.max(state.currentIndex - 1, 0) })),
     }),
-
-  clearCourses: () =>
-    set({ courses: [], selectedCourseIds: new Set(), result: null, currentIndex: 0 }),
-
-  toggleCourse: (id) =>
-    set((state) => {
-      const next = new Set(state.selectedCourseIds);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return { selectedCourseIds: next, result: null, currentIndex: 0 };
-    }),
-
-  setFilters: (filters) => set({ filters, result: null, currentIndex: 0 }),
-
-  setFiltersEnabled: (enabled) =>
-    set((state) => ({ filters: { ...state.filters, isEnabled: enabled }, result: null })),
-
-  generate: () => {
-    const { courses, selectedCourseIds, filters } = get();
-    const result = generateSchedules(courses, selectedCourseIds, filters);
-    set({ result, currentIndex: 0 });
-    return result;
-  },
-
-  clearResult: () => set({ result: null, currentIndex: 0 }),
-
-  goNext: () =>
-    set((state) => {
-      const total = state.result?.schedules.length ?? 0;
-      return { currentIndex: Math.min(state.currentIndex + 1, Math.max(total - 1, 0)) };
-    }),
-
-  goPrev: () => set((state) => ({ currentIndex: Math.max(state.currentIndex - 1, 0) })),
-}));
+    {
+      name: 'demure-course-selection',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      // Sets do not survive JSON, so the selection is stored as an array.
+      partialize: (state): PersistedState => ({
+        courses: state.courses,
+        selectedCourseIds: [...state.selectedCourseIds],
+        filters: state.filters,
+      }),
+      merge: (persisted, current) => {
+        const saved = persisted as Partial<PersistedState> | undefined;
+        return {
+          ...current,
+          ...saved,
+          selectedCourseIds: new Set(saved?.selectedCourseIds ?? []),
+        };
+      },
+    },
+  ),
+);
