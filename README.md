@@ -2,12 +2,25 @@
 
 A course schedule builder for students. Feed it the section offerings for the courses you
 need, set your preferences, and it generates conflict-free weekly timetables and ranks them
-so the best fit shows up first. It started as a quick tool for picking SAIT classes and is
-being reworked into a general, school-agnostic scheduler.
+best-first. It started as a quick tool for picking SAIT classes and grew into a general,
+school-agnostic scheduler with a genuinely sophisticated ranking engine.
 
-> Status: actively being rebuilt. The core upload/generate/preview flow works today; the
-> generalized data model, the new ranking engine, and richer data-entry modes are landing
-> incrementally.
+![Calendar view](docs/images/calendar-light.png)
+
+<p align="center">
+  <img src="docs/images/config.png" alt="Config view" width="49%" />
+  <img src="docs/images/calendar-dark.png" alt="Calendar in dark mode" width="49%" />
+</p>
+
+## Highlights
+
+- **A real ranking engine, not brute force.** Schedules are scored and returned best-first
+  using a backtracking search with sweep-line conflict detection, a bounded top-K min-heap,
+  and branch-and-bound pruning. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Works for any school.** A flexible generic CSV format (plus a SAIT preset), with several
+  ways to get data in: file upload, paste, manual entry, or sample data.
+- **Layered and tested.** Framework-free domain and scheduling layers with ~90 unit tests
+  (including oracle and property tests) plus Cypress end-to-end coverage.
 
 ## Features
 
@@ -94,25 +107,31 @@ Software Testing and Deployment,CPRG,305,Monday,13:00-14:50,Online,Thursday,13:0
 Export the current dataset to JSON from the app and re-import it later. The shape mirrors
 the in-memory model (`{ "courses": [ { "id", "code", "name", "sections": [...] } ] }`).
 
+## Project structure
+
+```
+src/
+  domain/       Model + pure helpers (time, conflicts, intervals) and import adapters
+  scheduling/   Ranking engine: generator, scoring, filters, heap, types
+  store/        Zustand store with localStorage persistence
+  export/       ICS / CSV / CRN export of a schedule
+  components/   Mantine views (Config, Calendar, Saved, DataSource, Schedule, Filters)
+  theme/        Nord palette
+cypress/e2e/    End-to-end specs
+docs/           Architecture notes and screenshots
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the layers fit together and a
+detailed writeup of the scheduling algorithm.
+
 ## Testing
 
-Unit and component tests live next to the code they cover (`*.test.ts(x)`) and run on
-jsdom. End-to-end specs live in `cypress/e2e`. Run `yarn test` for the unit suite and
-`yarn e2e` for the browser suite.
+Unit and component tests live next to the code they cover (`*.test.ts(x)`) and run on jsdom
+with Vitest. End-to-end specs live in `cypress/e2e` and run against a production preview
+build. Run `yarn test` for the unit suite and `yarn e2e` for the browser suite.
 
 ## Deployment
 
 Pushes to `main` build and publish to GitHub Pages via the workflow in
-`.github/workflows/deploy.yml`. The Vite `base` path must match the repository name.
-
-## Roadmap
-
-The full plan is tracked in `.devplan.md` (local, not committed). High level:
-
-1. Project hygiene and tooling (done)
-2. Generalized, school-agnostic domain model
-3. Weighted ranking engine (sweep-line conflicts, backtracking with pruning, top-K heap)
-4. Flexible data entry and import
-5. Richer filters, export, and saved schedules
-6. Visual polish and accessibility
-7. Documentation and release
+`.github/workflows/deploy.yml`. The Vite `base` path in `vite.config.ts` must match the
+repository name.
