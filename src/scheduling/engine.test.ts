@@ -115,6 +115,24 @@ describe('generateSchedules', () => {
     expect(bounded.schedules.map((s) => s.score)).toEqual(topOfFull);
   });
 
+  it('only uses the locked section for a pinned course', () => {
+    const courses = [
+      course('A', [
+        section('A1', 'Monday', '09:00', '10:00'),
+        section('A2', 'Tuesday', '09:00', '10:00'),
+      ]),
+      course('B', [section('B1', 'Wednesday', '09:00', '10:00')]),
+    ];
+    const result = generateSchedules(courses, allIds(courses), defaultFilters, {
+      locks: { A: 'A2' },
+    });
+    expect(result.schedules.length).toBeGreaterThan(0);
+    for (const schedule of result.schedules) {
+      const a = schedule.entries.find((e) => e.course.id === 'A');
+      if (a) expect(a.section.id).toBe('A2');
+    }
+  });
+
   it('is deterministic across runs', () => {
     const courses = [
       course('A', [

@@ -23,6 +23,8 @@ import {
   IconCalendarPlus,
   IconFileText,
   IconCopy,
+  IconLock,
+  IconLockOpen,
 } from '@tabler/icons-react';
 import { useScheduleStore } from '../../store/scheduleStore';
 import { formatTime12h } from '../../domain/time';
@@ -70,6 +72,8 @@ function CalendarView() {
   const currentIndex = useScheduleStore((s) => s.currentIndex);
   const goNext = useScheduleStore((s) => s.goNext);
   const goPrev = useScheduleStore((s) => s.goPrev);
+  const locks = useScheduleStore((s) => s.locks);
+  const toggleLock = useScheduleStore((s) => s.toggleLock);
 
   const total = result?.schedules.length ?? 0;
   const schedule = result?.schedules[currentIndex] ?? null;
@@ -285,6 +289,28 @@ function CalendarView() {
             </Menu.Dropdown>
           </Menu>
         </Group>
+      </Group>
+
+      <Group gap="xs" align="center">
+        <Text size="xs" c="dimmed">
+          Pin a section to keep it while re-ranking:
+        </Text>
+        {schedule.entries.map((entry) => {
+          const locked = locks[entry.course.id] === entry.section.id;
+          const label = entry.section.label ?? entry.section.registrationCode ?? '';
+          return (
+            <Button
+              key={entry.course.id}
+              size="compact-xs"
+              variant={locked ? 'filled' : 'light'}
+              color={isDark ? nord.frost1 : nord.frost3}
+              leftSection={locked ? <IconLock size={12} /> : <IconLockOpen size={12} />}
+              onClick={() => toggleLock(entry.course.id, entry.section.id)}
+            >
+              {entry.course.code} {label}
+            </Button>
+          );
+        })}
       </Group>
 
       <style>{calendarThemeStyle}</style>

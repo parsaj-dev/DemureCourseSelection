@@ -88,6 +88,24 @@ describe('scheduleStore', () => {
     expect(persisted.result).toBeUndefined();
   });
 
+  it('toggling a lock pins a section and re-ranks the result', () => {
+    const store = useScheduleStore.getState();
+    store.loadCourses(courses);
+    store.generate();
+
+    useScheduleStore.getState().toggleLock('A', 'A2');
+    expect(useScheduleStore.getState().locks).toEqual({ A: 'A2' });
+    const result = useScheduleStore.getState().result!;
+    for (const schedule of result.schedules) {
+      const a = schedule.entries.find((e) => e.course.id === 'A');
+      if (a) expect(a.section.id).toBe('A2');
+    }
+
+    // Toggling the same lock again clears it.
+    useScheduleStore.getState().toggleLock('A', 'A2');
+    expect(useScheduleStore.getState().locks).toEqual({});
+  });
+
   it('merges a manually added section into a new or existing course', () => {
     const make = (id: string) => ({
       id,

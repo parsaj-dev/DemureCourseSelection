@@ -8,6 +8,9 @@ import { toCourseRef, type GenerateResult, type ScheduleEntry, type ScoredSchedu
 export interface EngineOptions {
   // Maximum number of ranked schedules to keep. Bounds memory on large inputs.
   topK?: number;
+  // Pin a specific section per course (courseId -> sectionId). The search only considers the
+  // locked section for that course, so every result that includes the course uses it.
+  locks?: Record<string, string>;
 }
 
 const DEFAULT_TOP_K = 200;
@@ -29,6 +32,7 @@ export function generateSchedules(
   options: EngineOptions = {},
 ): GenerateResult {
   const topK = options.topK ?? DEFAULT_TOP_K;
+  const locks = options.locks ?? {};
   const selected = courses.filter(
     (course) => selectedCourseIds.has(course.id) && course.sections.length > 0,
   );
@@ -77,8 +81,13 @@ export function generateSchedules(
     }
 
     const course = selected[index];
+    const lockedId = locks[course.id];
+    const candidates = lockedId
+      ? course.sections.filter((s) => s.id === lockedId)
+      : course.sections;
+
     let placedAny = false;
-    for (const section of course.sections) {
+    for (const section of candidates) {
       if (booked.conflicts(section)) continue;
       placedAny = true;
       booked.add(section);

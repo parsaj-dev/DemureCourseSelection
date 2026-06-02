@@ -9,6 +9,8 @@ interface ScheduleState {
   courses: Course[];
   selectedCourseIds: Set<string>;
   filters: ScheduleFilters;
+  // Pinned section per course (courseId -> sectionId). Locked courses always use that section.
+  locks: Record<string, string>;
   result: GenerateResult | null;
   currentIndex: number;
 
@@ -20,6 +22,8 @@ interface ScheduleState {
   toggleCourse: (id: string) => void;
   setFilters: (filters: ScheduleFilters) => void;
   setFiltersEnabled: (enabled: boolean) => void;
+  // Pin or unpin a section for a course. Re-ranks immediately if a result is showing.
+  toggleLock: (courseId: string, sectionId: string) => void;
   generate: () => GenerateResult;
   clearResult: () => void;
   goNext: () => void;
@@ -33,6 +37,7 @@ interface PersistedState {
   courses: Course[];
   selectedCourseIds: string[];
   filters: ScheduleFilters;
+  locks: Record<string, string>;
 }
 
 export const useScheduleStore = create<ScheduleState>()(
@@ -41,6 +46,7 @@ export const useScheduleStore = create<ScheduleState>()(
       courses: [],
       selectedCourseIds: new Set(),
       filters: defaultFilters,
+      locks: {},
       result: null,
       currentIndex: 0,
 
@@ -48,6 +54,7 @@ export const useScheduleStore = create<ScheduleState>()(
         set({
           courses,
           selectedCourseIds: new Set(courses.map((c) => c.id)),
+          locks: {},
           result: null,
           currentIndex: 0,
         }),
@@ -69,7 +76,13 @@ export const useScheduleStore = create<ScheduleState>()(
         }),
 
       clearCourses: () =>
-        set({ courses: [], selectedCourseIds: new Set(), result: null, currentIndex: 0 }),
+        set({
+          courses: [],
+          selectedCourseIds: new Set(),
+          locks: {},
+          result: null,
+          currentIndex: 0,
+        }),
 
       toggleCourse: (id) =>
         set((state) => {
@@ -84,9 +97,24 @@ export const useScheduleStore = create<ScheduleState>()(
       setFiltersEnabled: (enabled) =>
         set((state) => ({ filters: { ...state.filters, isEnabled: enabled }, result: null })),
 
+      toggleLock: (courseId, sectionId) => {
+        const state = get();
+        const locks = { ...state.locks };
+        if (locks[courseId] === sectionId) delete locks[courseId];
+        else locks[courseId] = sectionId;
+        set({ locks });
+        // Re-rank straight away so the change is visible without a manual regenerate.
+        if (state.result) {
+          const result = generateSchedules(state.courses, state.selectedCourseIds, state.filters, {
+            locks,
+          });
+          set({ result, currentIndex: 0 });
+        }
+      },
+
       generate: () => {
-        const { courses, selectedCourseIds, filters } = get();
-        const result = generateSchedules(courses, selectedCourseIds, filters);
+        const { courses, selectedCourseIds, filters, locks } = get();
+        const result = generateSchedules(courses, selectedCourseIds, filters, { locks });
         set({ result, currentIndex: 0 });
         return result;
       },
@@ -110,6 +138,7 @@ export const useScheduleStore = create<ScheduleState>()(
         courses: state.courses,
         selectedCourseIds: [...state.selectedCourseIds],
         filters: state.filters,
+        locks: state.locks,
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<PersistedState> | undefined;
@@ -118,6 +147,7 @@ export const useScheduleStore = create<ScheduleState>()(
           ...saved,
           // Fill in any filter fields added since the data was saved.
           filters: { ...defaultFilters, ...saved?.filters },
+          locks: saved?.locks ?? {},
           selectedCourseIds: new Set(saved?.selectedCourseIds ?? []),
         };
       },
