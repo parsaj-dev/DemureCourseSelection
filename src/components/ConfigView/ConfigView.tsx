@@ -121,13 +121,13 @@ function ConfigView() {
           )}
 
           <Button
-            leftSection={<IconCalendar size={14} />}
+            leftSection={<IconCalendar size={16} />}
             onClick={handleGenerate}
             loading={isGenerating}
-            color={isDark ? nord.night3 : nord.snow0}
-            c={isDark ? nord.snow0 : nord.night3}
+            color={isDark ? nord.frost2 : nord.frost3}
             variant="filled"
             radius="md"
+            size="md"
           >
             Generate Possible Schedules
           </Button>

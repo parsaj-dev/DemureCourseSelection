@@ -5,7 +5,7 @@ import App from './App';
 describe('App', () => {
   it('renders the config and calendar tabs', () => {
     render(<App />);
-    expect(screen.getByRole('tab', { name: /config view/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /calendar view/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^config$/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^calendar$/i })).toBeInTheDocument();
   });
 });

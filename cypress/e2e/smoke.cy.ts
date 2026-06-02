@@ -6,12 +6,12 @@ describe('App smoke', () => {
   });
 
   it('loads and shows the two main tabs', () => {
-    cy.contains('[role="tab"]', 'Config View').should('be.visible');
-    cy.contains('[role="tab"]', 'Calendar View').should('be.visible');
+    cy.contains('[role="tab"]', 'Config').should('be.visible');
+    cy.contains('[role="tab"]', 'Calendar').should('be.visible');
   });
 
   it('prompts for data on the calendar tab before anything is generated', () => {
-    cy.contains('[role="tab"]', 'Calendar View').click();
+    cy.contains('[role="tab"]', 'Calendar').click();
     cy.contains('No Schedule Selected').should('be.visible');
   });
 
@@ -24,7 +24,7 @@ describe('App smoke', () => {
 
     cy.contains('button', 'Generate Possible Schedules').click();
 
-    cy.contains('[role="tab"]', 'Calendar View').click();
+    cy.contains('[role="tab"]', 'Calendar').click();
     cy.contains('Best match').should('be.visible');
     cy.contains(/Schedule 1 of/).should('be.visible');
   });
@@ -34,7 +34,7 @@ describe('App smoke', () => {
     cy.contains('button', 'Load sample data').click();
     cy.contains('button', 'Generate Possible Schedules').click();
 
-    cy.contains('[role="tab"]', 'Calendar View').click();
+    cy.contains('[role="tab"]', 'Calendar').click();
     // Match the star button exactly so it is not confused with the "Saved" tab.
     cy.contains('button', /^Save$/).click();
     cy.contains('[role="tab"]', 'Saved (1)').click();
@@ -48,7 +48,7 @@ describe('App smoke', () => {
     cy.contains('button', 'Load sample data').click();
     cy.contains('button', 'Generate Possible Schedules').click();
 
-    cy.contains('[role="tab"]', 'Calendar View').click();
+    cy.contains('[role="tab"]', 'Calendar').click();
     cy.contains('button', 'Browse all').click();
     cy.contains('All schedules').should('be.visible');
     cy.contains('button', 'Viewing').should('be.visible');

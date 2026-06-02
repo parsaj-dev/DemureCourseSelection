@@ -1,0 +1,6 @@
+/* Tailwind v4, used for layout utilities and small polish touches. Preflight (Tailwind's
+   base reset) is intentionally left out so it does not fight Mantine's own normalize: only
+   the theme tokens and utility classes are pulled in. */
+@layer theme, mantine, utilities;
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);

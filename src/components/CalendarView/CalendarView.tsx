@@ -137,8 +137,7 @@ function CalendarView() {
   if (!schedule) {
     return (
       <Alert color="blue" title="No Schedule Selected">
-        Please go to the Config View tab, upload a course data file, and generate schedule
-        combinations.
+        Go to the Config tab, load some course data, and generate schedules.
       </Alert>
     );
   }
