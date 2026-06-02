@@ -1,81 +1,64 @@
 import { useMemo } from 'react';
-import { Calendar, momentLocalizer } from 'react-big-calendar';
-import moment from 'moment';
+import { Calendar, dayjsLocalizer } from 'react-big-calendar';
+import dayjs from 'dayjs';
+import updateLocale from 'dayjs/plugin/updateLocale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
 import { Stack, Group, Button, Text, Alert, useMantineColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconChevronLeft, IconChevronRight, IconCheck } from '@tabler/icons-react';
-import { useSchedule } from '../../context/scheduleContext';
-import type { CourseSection } from '../../utilities/csvParser';
+import { useScheduleStore } from '../../store/scheduleStore';
+import { formatTime12h } from '../../domain/time';
+import { DAYS_OF_WEEK, type MeetingDelivery } from '../../domain/types';
+import { courseColors, nord } from '../../theme/nord';
 
-// Configure moment to start weeks on Monday
-moment.updateLocale('en-US', {
-  week: {
-    dow: 1,
-    doy: 4,
-  },
-});
+// Start weeks on Monday so the weekday columns read left to right as expected.
+dayjs.extend(updateLocale);
+dayjs.updateLocale('en', { weekStart: 1 });
 
-const localizer = momentLocalizer(moment);
-
-const NORD_COLORS = {
-  purple: '#b48ead',
-  green: '#a3be8c',
-  red: '#bf616a',
-  blue: '#88c0d0',
-  yellow: '#ebcb8b',
-  darkBg: '#2e3440',
-  darkBg2: '#3b4252',
-  lightBg: '#eceff4',
-  lightBg2: '#e5e9f0',
-  darkText: '#2e3440',
-  lightText: '#eceff4',
-};
+const localizer = dayjsLocalizer(dayjs);
 
 interface CourseEvent {
   id: string;
   title: string;
   start: Date;
   end: Date;
-  courseSection: CourseSection;
-  meetingType: 'Online' | 'In-person';
-  courseIndex: number;
+  registrationCode: string;
+  delivery: MeetingDelivery;
+  colorIndex: number;
+}
+
+function createDateForTime(day: string, time: string): Date {
+  const dayIndex = DAYS_OF_WEEK.indexOf(day as (typeof DAYS_OF_WEEK)[number]);
+  const [hours, minutes] = time.split(':').map(Number);
+  return dayjs()
+    .startOf('week')
+    .add(dayIndex, 'day')
+    .hour(hours)
+    .minute(minutes)
+    .second(0)
+    .millisecond(0)
+    .toDate();
 }
 
 function CalendarView() {
   const { colorScheme } = useMantineColorScheme();
   const isDark = colorScheme === 'dark';
 
-  const {
-    currentCombination,
-    currentCombinationIndex,
-    totalCombinations,
-    nextCombination,
-    previousCombination,
-  } = useSchedule();
+  const result = useScheduleStore((s) => s.result);
+  const currentIndex = useScheduleStore((s) => s.currentIndex);
+  const goNext = useScheduleStore((s) => s.goNext);
+  const goPrev = useScheduleStore((s) => s.goPrev);
 
-  const createDateForTime = (dayName: string, timeString: string): Date => {
-    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const dayIndex = days.indexOf(dayName);
-    const date = moment().startOf('isoWeek');
-    date.add(dayIndex, 'days');
-    const [hours, minutes] = timeString.split(':').map(Number);
-    date.set({ hour: hours, minute: minutes, second: 0, millisecond: 0 });
-    return date.toDate();
-  };
-
-  const formatTimeRange = (startTime: string, endTime: string): string => {
-    return `${moment(startTime, 'HH:mm').format('h:mm A')} - ${moment(endTime, 'HH:mm').format('h:mm A')}`;
-  };
+  const total = result?.schedules.length ?? 0;
+  const schedule = result?.schedules[currentIndex] ?? null;
 
   const handleEventClick = (event: CourseEvent) => {
-    const crn = event.courseSection.crn;
     navigator.clipboard
-      .writeText(crn)
+      .writeText(event.registrationCode)
       .then(() => {
         notifications.show({
-          title: 'CRN Copied!',
-          message: `CRN ${crn} has been copied to clipboard`,
+          title: 'CRN Copied',
+          message: `CRN ${event.registrationCode} has been copied to clipboard`,
           color: 'green',
           icon: <IconCheck size="1.1rem" />,
           withBorder: true,
@@ -91,67 +74,51 @@ function CalendarView() {
       });
   };
 
-  const events = useMemo(() => {
-    if (!currentCombination) return [];
-    const calendarEvents: CourseEvent[] = [];
-    const coursesMap = new Map<string, number>();
-    let colorIndex = 0;
+  const events = useMemo<CourseEvent[]>(() => {
+    if (!schedule) return [];
 
-    currentCombination.sections.forEach((section) => {
-      const courseKey = `${section.subject}${section.courseCode}`;
-      if (!coursesMap.has(courseKey)) {
-        coursesMap.set(courseKey, colorIndex++);
+    const colorByCourse = new Map<string, number>();
+    let nextColor = 0;
+
+    return schedule.entries.flatMap((entry) => {
+      if (!colorByCourse.has(entry.course.id)) {
+        colorByCourse.set(entry.course.id, nextColor++);
       }
-      const courseColorIndex = coursesMap.get(courseKey)!;
+      const colorIndex = colorByCourse.get(entry.course.id)!;
+      const code = entry.section.registrationCode ?? entry.section.id;
 
-      section.meetings.forEach((meeting, index) => {
-        const start = createDateForTime(meeting.day, meeting.time.startTime);
-        const end = createDateForTime(meeting.day, meeting.time.endTime);
-        const timeRange = formatTimeRange(meeting.time.startTime, meeting.time.endTime);
-
-        calendarEvents.push({
-          id: `${section.crn}-${index}`,
-          title: `${section.courseName}\n${section.subject} ${section.courseCode}\n${timeRange}\n${meeting.type} | CRN: ${section.crn}`,
-          start,
-          end,
-          courseSection: section,
-          meetingType: meeting.type,
-          courseIndex: courseColorIndex,
-        });
+      return entry.section.meetings.map((meeting, index) => {
+        const timeRange = `${formatTime12h(meeting.start)} - ${formatTime12h(meeting.end)}`;
+        return {
+          id: `${entry.section.id}-${index}`,
+          title: `${entry.course.name}\n${entry.course.code}\n${timeRange}\n${meeting.delivery} | CRN: ${code}`,
+          start: createDateForTime(meeting.day, meeting.start),
+          end: createDateForTime(meeting.day, meeting.end),
+          registrationCode: code,
+          delivery: meeting.delivery,
+          colorIndex,
+        };
       });
     });
+  }, [schedule]);
 
-    return calendarEvents;
-  }, [currentCombination]);
+  const eventStyleGetter = (event: CourseEvent): { style: React.CSSProperties } => ({
+    style: {
+      backgroundColor: courseColors[event.colorIndex % courseColors.length],
+      border: 'none',
+      borderRadius: '4px',
+      color: nord.night0,
+      fontSize: '0.875rem',
+      opacity: event.delivery === 'Online' ? 0.75 : 1,
+      whiteSpace: 'pre-wrap',
+      padding: '4px 8px',
+      lineHeight: 1.4,
+      cursor: 'pointer',
+      transition: 'all 0.2s ease',
+    },
+  });
 
-  const eventStyleGetter = (event: CourseEvent): { style: React.CSSProperties } => {
-    const colors = [
-      NORD_COLORS.purple,
-      NORD_COLORS.green,
-      NORD_COLORS.red,
-      NORD_COLORS.blue,
-      NORD_COLORS.yellow,
-    ];
-    const backgroundColor = colors[event.courseIndex % colors.length];
-
-    return {
-      style: {
-        backgroundColor,
-        border: 'none',
-        borderRadius: '4px',
-        color: isDark ? NORD_COLORS.darkText : NORD_COLORS.darkText,
-        fontSize: '0.875rem',
-        opacity: event.meetingType === 'Online' ? 0.75 : 1,
-        whiteSpace: 'pre-wrap',
-        padding: '4px 8px',
-        lineHeight: 1.4,
-        cursor: 'pointer',
-        transition: 'all 0.2s ease',
-      },
-    };
-  };
-
-  if (!currentCombination) {
+  if (!schedule) {
     return (
       <Alert color="blue" title="No Schedule Selected">
         Please go to the Config View tab, upload a course data file, and generate schedule
@@ -160,101 +127,49 @@ function CalendarView() {
     );
   }
 
-  const wrapperStyle = {
-    height: '700px',
-  } as const;
+  const border = isDark ? nord.night3 : nord.snow0;
+  const surface = isDark ? nord.night0 : nord.snow2;
+  const header = isDark ? nord.night1 : nord.snow1;
+  const text = isDark ? nord.snow2 : nord.night0;
 
   const calendarThemeStyle = `
-        .rbc-toolbar {
-            display: none;
-        }
-        .rbc-header {
-            background-color: ${isDark ? NORD_COLORS.darkBg2 : NORD_COLORS.lightBg2};
-            color: ${isDark ? NORD_COLORS.lightText : NORD_COLORS.darkText};
-            padding: 8px;
-            border: 0 !important;
-        }
-        .rbc-header + .rbc-header {
-            border-left: 1px solid ${isDark ? '#4c566a' : '#d8dee9'} !important;
-        }
-        .rbc-time-header {
-            background-color: ${isDark ? NORD_COLORS.darkBg2 : NORD_COLORS.lightBg2};
-            border: 0 !important;
-        }
-        .rbc-time-header.rbc-overflowing {
-            margin-right: 0;
-        }
-        .rbc-time-header-content {
-            border: 0 !important;
-            background-color: ${isDark ? NORD_COLORS.darkBg2 : NORD_COLORS.lightBg2} !important;
-        }
-        .rbc-off-range {
-            display: none;
-        }
-        .rbc-time-content {
-            background-color: ${isDark ? NORD_COLORS.darkBg : NORD_COLORS.lightBg};
-            border: 0 !important;
-        }
-        .rbc-time-content > * + * > * {
-            border-left: 1px solid ${isDark ? '#4c566a' : '#d8dee9'} !important;
-        }
-        .rbc-time-gutter {
-            background-color: ${isDark ? NORD_COLORS.darkBg2 : NORD_COLORS.lightBg2};
-            color: ${isDark ? NORD_COLORS.lightText : NORD_COLORS.darkText};
-        }
-        .rbc-current-time-indicator {
-            display: none;
-        }
-        .rbc-time-slot {
-            color: ${isDark ? NORD_COLORS.lightText : NORD_COLORS.darkText};
-        }
-        .rbc-label {
-            color: ${isDark ? NORD_COLORS.lightText : NORD_COLORS.darkText};
-        }
-        .rbc-today {
-            background-color: transparent !important;
-        }
-        .rbc-time-view {
-            background-color: ${isDark ? NORD_COLORS.darkBg : NORD_COLORS.lightBg};
-            border: 1px solid ${isDark ? '#4c566a' : '#d8dee9'} !important;
-        }
-        .rbc-day-slot .rbc-time-slot {
-            background-color: ${isDark ? NORD_COLORS.darkBg : NORD_COLORS.lightBg};
-        }
-        .rbc-time-view .rbc-row {
-            background-color: ${isDark ? NORD_COLORS.darkBg2 : NORD_COLORS.lightBg2};
-        }
-        .rbc-day-slot .rbc-time-slot {
-            border-top: 1px solid ${isDark ? '#4c566a' : '#d8dee9'};
-        }
-        .rbc-timeslot-group {
-            border-bottom: 1px solid ${isDark ? '#4c566a' : '#d8dee9'};
-        }
-        .rbc-time-gutter .rbc-timeslot-group {
-            border-bottom: 1px solid ${isDark ? '#4c566a' : '#d8dee9'};
-        }
-        .rbc-time-view .rbc-time-gutter {
-            border-right: 1px solid ${isDark ? '#4c566a' : '#d8dee9'};
-        }
-        .rbc-time-header-gutter {
-            border: 0 !important;
-            background-color: ${isDark ? NORD_COLORS.darkBg2 : NORD_COLORS.lightBg2} !important;
-        }
-        .rbc-time-view {
-            min-height: 0;
-            border: 1px solid ${isDark ? '#4c566a' : '#d8dee9'};
-        }
-        .rbc-events-container {
-            cursor: pointer;
-        }
-        .rbc-event {
-            transition: filter 0.2s ease;
-        }
-        .rbc-event:hover {
-            opacity: 0.9;
-            transform: scale(1.01);
-        }
-    `;
+    .rbc-toolbar { display: none; }
+    .rbc-header {
+      background-color: ${header};
+      color: ${text};
+      padding: 8px;
+      border: 0 !important;
+    }
+    .rbc-header + .rbc-header { border-left: 1px solid ${border} !important; }
+    .rbc-time-header { background-color: ${header}; border: 0 !important; }
+    .rbc-time-header.rbc-overflowing { margin-right: 0; }
+    .rbc-time-header-content { border: 0 !important; background-color: ${header} !important; }
+    .rbc-off-range { display: none; }
+    .rbc-time-content { background-color: ${surface}; border: 0 !important; }
+    .rbc-time-content > * + * > * { border-left: 1px solid ${border} !important; }
+    .rbc-time-gutter { background-color: ${header}; color: ${text}; }
+    .rbc-current-time-indicator { display: none; }
+    .rbc-time-slot { color: ${text}; }
+    .rbc-label { color: ${text}; }
+    .rbc-today { background-color: transparent !important; }
+    .rbc-time-view {
+      background-color: ${surface};
+      border: 1px solid ${border} !important;
+      min-height: 0;
+    }
+    .rbc-day-slot .rbc-time-slot {
+      background-color: ${surface};
+      border-top: 1px solid ${border};
+    }
+    .rbc-time-view .rbc-row { background-color: ${header}; }
+    .rbc-timeslot-group { border-bottom: 1px solid ${border}; }
+    .rbc-time-gutter .rbc-timeslot-group { border-bottom: 1px solid ${border}; }
+    .rbc-time-view .rbc-time-gutter { border-right: 1px solid ${border}; }
+    .rbc-time-header-gutter { border: 0 !important; background-color: ${header} !important; }
+    .rbc-events-container { cursor: pointer; }
+    .rbc-event { transition: filter 0.2s ease; }
+    .rbc-event:hover { opacity: 0.9; transform: scale(1.01); }
+  `;
 
   return (
     <Stack gap="md">
@@ -262,35 +177,35 @@ function CalendarView() {
         <Group>
           <Button
             leftSection={<IconChevronLeft size={14} />}
-            onClick={previousCombination}
-            disabled={currentCombinationIndex === 0}
+            onClick={goPrev}
+            disabled={currentIndex === 0}
             variant="light"
-            color={isDark ? '#88c0d0' : '#5e81ac'}
+            color={isDark ? nord.frost1 : nord.frost3}
             w="7rem"
           >
             Previous
           </Button>
           <Button
             rightSection={<IconChevronRight size={14} />}
-            onClick={nextCombination}
-            disabled={currentCombinationIndex === totalCombinations - 1}
+            onClick={goNext}
+            disabled={currentIndex >= total - 1}
             variant="light"
-            color={isDark ? '#88c0d0' : '#5e81ac'}
+            color={isDark ? nord.frost1 : nord.frost3}
             w="7rem"
           >
             Next
           </Button>
           <Text size="sm" c="dimmed">
-            Showing combination {currentCombinationIndex + 1} of {totalCombinations}
+            Showing combination {currentIndex + 1} of {total}
           </Text>
         </Group>
         <Text size="sm" fw={500}>
-          {currentCombination.courseCount} courses selected
+          {schedule.courseCount} courses selected
         </Text>
       </Group>
 
       <style>{calendarThemeStyle}</style>
-      <div style={wrapperStyle}>
+      <div style={{ height: '700px' }}>
         <Calendar
           localizer={localizer}
           events={events}
@@ -304,7 +219,7 @@ function CalendarView() {
           onSelectEvent={handleEventClick}
           formats={{
             eventTimeRangeFormat: () => '',
-            dayHeaderFormat: (date: Date) => moment(date).format('dddd'),
+            dayHeaderFormat: (date: Date) => dayjs(date).format('dddd'),
           }}
           toolbar={false}
         />

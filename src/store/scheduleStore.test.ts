@@ -1,0 +1,75 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { useScheduleStore } from './scheduleStore';
+import type { Course } from '../domain/types';
+
+const courses: Course[] = [
+  {
+    id: 'A',
+    code: 'A 100',
+    name: 'Alpha',
+    sections: [
+      {
+        id: 'A1',
+        meetings: [{ day: 'Monday', start: '09:00', end: '10:00', delivery: 'In-person' }],
+      },
+      {
+        id: 'A2',
+        meetings: [{ day: 'Tuesday', start: '09:00', end: '10:00', delivery: 'Online' }],
+      },
+    ],
+  },
+  {
+    id: 'B',
+    code: 'B 100',
+    name: 'Beta',
+    sections: [
+      {
+        id: 'B1',
+        meetings: [{ day: 'Wednesday', start: '09:00', end: '10:00', delivery: 'In-person' }],
+      },
+    ],
+  },
+];
+
+const reset = () =>
+  useScheduleStore.setState({
+    courses: [],
+    selectedCourseIds: new Set(),
+    result: null,
+    currentIndex: 0,
+  });
+
+describe('scheduleStore', () => {
+  beforeEach(reset);
+
+  it('selects every course when a dataset loads', () => {
+    useScheduleStore.getState().loadCourses(courses);
+    expect([...useScheduleStore.getState().selectedCourseIds].sort()).toEqual(['A', 'B']);
+  });
+
+  it('toggling a course clears the current result', () => {
+    const store = useScheduleStore.getState();
+    store.loadCourses(courses);
+    store.generate();
+    expect(useScheduleStore.getState().result).not.toBeNull();
+
+    useScheduleStore.getState().toggleCourse('B');
+    expect(useScheduleStore.getState().result).toBeNull();
+    expect(useScheduleStore.getState().selectedCourseIds.has('B')).toBe(false);
+  });
+
+  it('generates schedules and clamps navigation to the available range', () => {
+    const store = useScheduleStore.getState();
+    store.loadCourses(courses);
+    const result = store.generate();
+    expect(result.schedules.length).toBe(2);
+
+    useScheduleStore.getState().goPrev();
+    expect(useScheduleStore.getState().currentIndex).toBe(0);
+
+    useScheduleStore.getState().goNext();
+    expect(useScheduleStore.getState().currentIndex).toBe(1);
+    useScheduleStore.getState().goNext();
+    expect(useScheduleStore.getState().currentIndex).toBe(1);
+  });
+});

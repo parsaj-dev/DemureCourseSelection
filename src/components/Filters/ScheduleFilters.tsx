@@ -1,14 +1,12 @@
 import { Stack, SegmentedControl, Title } from '@mantine/core';
-import { useFilters } from '../../context/filterContext';
-import type { ScheduleFilters as ScheduleFiltersType } from '../../types/filters';
+import { useScheduleStore } from '../../store/scheduleStore';
+import type { ScheduleFilters as Filters } from '../../scheduling/filters';
 
 export function ScheduleFilters() {
-  const { filters, setFilters } = useFilters();
+  const filters = useScheduleStore((s) => s.filters);
+  const setFilters = useScheduleStore((s) => s.setFilters);
 
-  const updateFilter = <K extends keyof ScheduleFiltersType>(
-    key: K,
-    value: ScheduleFiltersType[K],
-  ) => {
+  const updateFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => {
     setFilters({ ...filters, [key]: value });
   };
 
@@ -27,10 +25,8 @@ export function ScheduleFilters() {
             { label: 'In-Person', value: 'inPerson' },
             { label: 'Hybrid', value: 'hybrid' },
           ]}
-          value={filters.deliveryMode}
-          onChange={(value) =>
-            updateFilter('deliveryMode', value as ScheduleFiltersType['deliveryMode'])
-          }
+          value={filters.delivery}
+          onChange={(value) => updateFilter('delivery', value as Filters['delivery'])}
         />
 
         <SegmentedControl
@@ -42,7 +38,7 @@ export function ScheduleFilters() {
             { label: 'Evening', value: 'evening' },
           ]}
           value={filters.timeOfDay}
-          onChange={(value) => updateFilter('timeOfDay', value as ScheduleFiltersType['timeOfDay'])}
+          onChange={(value) => updateFilter('timeOfDay', value as Filters['timeOfDay'])}
         />
 
         <SegmentedControl
@@ -52,10 +48,8 @@ export function ScheduleFilters() {
             { label: 'Compact', value: 'compact' },
             { label: 'Spread Out', value: 'spread' },
           ]}
-          value={filters.scheduleCompactness}
-          onChange={(value) =>
-            updateFilter('scheduleCompactness', value as ScheduleFiltersType['scheduleCompactness'])
-          }
+          value={filters.compactness}
+          onChange={(value) => updateFilter('compactness', value as Filters['compactness'])}
         />
 
         <SegmentedControl
@@ -66,7 +60,7 @@ export function ScheduleFilters() {
             { label: '2 Days Off', value: 'twoDays' },
           ]}
           value={filters.daysOff}
-          onChange={(value) => updateFilter('daysOff', value as ScheduleFiltersType['daysOff'])}
+          onChange={(value) => updateFilter('daysOff', value as Filters['daysOff'])}
         />
       </Stack>
     </Stack>

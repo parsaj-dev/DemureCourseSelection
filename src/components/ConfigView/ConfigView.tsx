@@ -1,15 +1,15 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   FileInput,
   Text,
   Stack,
   Checkbox,
   Alert,
-  Group,
   Box,
   Button,
   Accordion,
   Switch,
+  Group,
   useMantineColorScheme,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -21,92 +21,64 @@ import {
   IconCheck,
   IconX,
 } from '@tabler/icons-react';
-import { parseCourseCsv, type CourseSection } from '../../utilities/csvParser';
-import { generateNonConflictingSchedules } from '../../utilities/scheduleGenerator';
-import { useSchedule } from '../../context/scheduleContext';
-import { useFilters } from '../../context/filterContext';
+import { parseSaitCsv } from '../../domain/import/saitCsv';
+import { useScheduleStore } from '../../store/scheduleStore';
+import { nord } from '../../theme/nord';
 import { ScheduleFilters } from '../Filters/ScheduleFilters';
 
 function ConfigView() {
   const { colorScheme } = useMantineColorScheme();
   const isDark = colorScheme === 'dark';
-  const { setScheduleResults } = useSchedule();
-  const { filters, toggleFilters } = useFilters();
+
+  const courses = useScheduleStore((s) => s.courses);
+  const selectedCourseIds = useScheduleStore((s) => s.selectedCourseIds);
+  const filters = useScheduleStore((s) => s.filters);
+  const loadCourses = useScheduleStore((s) => s.loadCourses);
+  const clearCourses = useScheduleStore((s) => s.clearCourses);
+  const toggleCourse = useScheduleStore((s) => s.toggleCourse);
+  const setFiltersEnabled = useScheduleStore((s) => s.setFiltersEnabled);
+  const generate = useScheduleStore((s) => s.generate);
 
   const [file, setFile] = useState<File | null>(null);
-  const [parsedCourses, setParsedCourses] = useState<CourseSection[] | null>(null);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
-  const [selectedCourses, setSelectedCourses] = useState<Set<string>>(new Set());
   const [isGenerating, setIsGenerating] = useState(false);
   const [accordionValue, setAccordionValue] = useState<string | null>('filters');
 
   const handleFileChange = useCallback(
-    async (file: File | null) => {
-      if (!file) {
-        setParsedCourses(null);
+    async (next: File | null) => {
+      setFile(next);
+      if (!next) {
         setParseErrors([]);
-        setFile(null);
-        setSelectedCourses(new Set());
-        setScheduleResults(null);
+        clearCourses();
         return;
       }
 
-      setFile(file);
       try {
-        const content = await file.text();
-        const result = parseCourseCsv(content);
-
-        if (result.isValid && result.data) {
-          setParsedCourses(result.data);
-          setParseErrors([]);
-          const uniqueCourseIds = new Set(
-            result.data.map((course) => `${course.subject}${course.courseCode}`),
-          );
-          setSelectedCourses(uniqueCourseIds);
-        } else {
-          setParsedCourses(null);
-          setParseErrors(result.errors);
-          setSelectedCourses(new Set());
+        const content = await next.text();
+        const { courses: parsed, errors } = parseSaitCsv(content);
+        if (errors.length > 0) {
+          setParseErrors(errors);
+          clearCourses();
+          return;
         }
-        setScheduleResults(null);
-      } catch (error) {
-        setParsedCourses(null);
+        setParseErrors([]);
+        loadCourses(parsed);
+      } catch {
         setParseErrors(['Failed to read file content']);
-        setSelectedCourses(new Set());
-        setScheduleResults(null);
+        clearCourses();
       }
     },
-    [setScheduleResults],
+    [clearCourses, loadCourses],
   );
 
-  const toggleCourseSelection = useCallback(
-    (courseIdentifier: string) => {
-      setSelectedCourses((prev) => {
-        const newSelection = new Set(prev);
-        if (newSelection.has(courseIdentifier)) {
-          newSelection.delete(courseIdentifier);
-        } else {
-          newSelection.add(courseIdentifier);
-        }
-        return newSelection;
-      });
-      setScheduleResults(null);
-    },
-    [setScheduleResults],
-  );
-
-  const handleGenerateSchedules = useCallback(() => {
-    if (!parsedCourses) return;
-
+  const handleGenerate = useCallback(() => {
     setIsGenerating(true);
     try {
-      const results = generateNonConflictingSchedules(parsedCourses, selectedCourses, filters);
-
-      if (results.combinations.length > 0) {
-        setScheduleResults(results);
+      const result = generate();
+      if (result.schedules.length > 0) {
         notifications.show({
-          title: 'Success!',
-          message: `Generated ${results.combinations.length} possible schedules`,
+          title: 'Success',
+          message: `Generated ${result.schedules.length} possible schedules`,
           color: 'green',
           icon: <IconCheck size="1.1rem" />,
           withBorder: true,
@@ -114,9 +86,8 @@ function ConfigView() {
         });
       } else {
         setParseErrors(['No valid schedule combinations found with the current filters']);
-        setScheduleResults(null);
         notifications.show({
-          title: 'No Schedules Found',
+          title: 'No schedules found',
           message: 'Try adjusting your course selection or filters',
           color: 'red',
           icon: <IconX size="1.1rem" />,
@@ -124,77 +95,17 @@ function ConfigView() {
           autoClose: 2000,
         });
       }
-    } catch (error) {
-      console.error('Schedule generation error:', error);
-      setParseErrors(['Failed to generate schedules']);
-      setScheduleResults(null);
-      notifications.show({
-        title: 'Error',
-        message: 'Failed to generate schedules',
-        color: 'red',
-        icon: <IconX size="1.1rem" />,
-        withBorder: true,
-        autoClose: 2000,
-      });
     } finally {
       setIsGenerating(false);
     }
-  }, [parsedCourses, selectedCourses, filters, setScheduleResults]);
+  }, [generate]);
 
-  const ErrorDisplay = useMemo(() => {
-    if (parseErrors.length === 0) return null;
+  const sortedCourses = useMemo(
+    () => [...courses].sort((a, b) => `${a.name} ${a.code}`.localeCompare(`${b.name} ${b.code}`)),
+    [courses],
+  );
 
-    return (
-      <Alert icon={<IconAlertCircle size={16} />} title="Validation Errors" color="red">
-        <Stack gap="xs">
-          {parseErrors.map((error, index) => (
-            <Text key={index} size="sm">
-              {error}
-            </Text>
-          ))}
-        </Stack>
-      </Alert>
-    );
-  }, [parseErrors]);
-
-  const CourseList = useMemo(() => {
-    if (!parsedCourses || parsedCourses.length === 0) return null;
-
-    const uniqueCoursesMap = new Map<string, { id: string; label: string }>();
-
-    parsedCourses.forEach((course) => {
-      const courseId = `${course.subject}${course.courseCode}`;
-      if (!uniqueCoursesMap.has(courseId)) {
-        uniqueCoursesMap.set(courseId, {
-          id: courseId,
-          label: `${course.courseName} (${course.subject} ${course.courseCode})`,
-        });
-      }
-    });
-
-    const uniqueCourses = Array.from(uniqueCoursesMap.values()).sort((a, b) =>
-      a.label.localeCompare(b.label),
-    );
-
-    return (
-      <Box>
-        <Text size="lg" fw={500} mb="md">
-          Available Courses:
-        </Text>
-        <Stack gap="xs">
-          {uniqueCourses.map(({ id, label }) => (
-            <Group key={id}>
-              <Checkbox
-                label={label}
-                checked={selectedCourses.has(id)}
-                onChange={() => toggleCourseSelection(id)}
-              />
-            </Group>
-          ))}
-        </Stack>
-      </Box>
-    );
-  }, [parsedCourses, selectedCourses, toggleCourseSelection]);
+  const hasSelection = selectedCourseIds.size > 0;
 
   return (
     <Stack gap="md">
@@ -207,10 +118,38 @@ function ConfigView() {
         onChange={handleFileChange}
         description="Upload a CSV file containing course information"
       />
-      {ErrorDisplay}
-      {CourseList}
 
-      {parsedCourses && selectedCourses.size > 0 && (
+      {parseErrors.length > 0 && (
+        <Alert icon={<IconAlertCircle size={16} />} title="Validation Errors" color="red">
+          <Stack gap="xs">
+            {parseErrors.map((error, index) => (
+              <Text key={index} size="sm">
+                {error}
+              </Text>
+            ))}
+          </Stack>
+        </Alert>
+      )}
+
+      {sortedCourses.length > 0 && (
+        <Box>
+          <Text size="lg" fw={500} mb="md">
+            Available Courses:
+          </Text>
+          <Stack gap="xs">
+            {sortedCourses.map((course) => (
+              <Checkbox
+                key={course.id}
+                label={`${course.name} (${course.code})`}
+                checked={selectedCourseIds.has(course.id)}
+                onChange={() => toggleCourse(course.id)}
+              />
+            ))}
+          </Stack>
+        </Box>
+      )}
+
+      {sortedCourses.length > 0 && hasSelection && (
         <>
           <Accordion value={accordionValue} onChange={setAccordionValue}>
             <Accordion.Item value="filters">
@@ -220,7 +159,7 @@ function ConfigView() {
                   <Switch
                     label="Enable Filters"
                     checked={filters.isEnabled}
-                    onChange={(event) => toggleFilters(event.currentTarget.checked)}
+                    onChange={(event) => setFiltersEnabled(event.currentTarget.checked)}
                     onClick={(e) => e.stopPropagation()}
                   />
                 </Group>
@@ -233,10 +172,10 @@ function ConfigView() {
 
           <Button
             leftSection={<IconCalendar size={14} />}
-            onClick={handleGenerateSchedules}
+            onClick={handleGenerate}
             loading={isGenerating}
-            color={isDark ? '#4c566a' : '#d8dee9'}
-            c={isDark ? '#d8dee9' : '#4c566a'}
+            color={isDark ? nord.night3 : nord.snow0}
+            c={isDark ? nord.snow0 : nord.night3}
             variant="filled"
             radius="md"
           >
