@@ -116,6 +116,8 @@ export const useScheduleStore = create<ScheduleState>()(
         return {
           ...current,
           ...saved,
+          // Fill in any filter fields added since the data was saved.
+          filters: { ...defaultFilters, ...saved?.filters },
           selectedCourseIds: new Set(saved?.selectedCourseIds ?? []),
         };
       },

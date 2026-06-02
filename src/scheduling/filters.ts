@@ -15,6 +15,12 @@ export interface ScheduleFilters {
   timeOfDay: TimeOfDay;
   compactness: Compactness;
   daysOff: DaysOff;
+  // Hard limits, all optional. Empty / null means "no limit".
+  earliestStart: string | null; // 'HH:MM', no class may start before this
+  latestEnd: string | null; // 'HH:MM', no class may end after this
+  maxGapHours: number | null; // no day may have a gap larger than this
+  requiredFreeDays: DayOfWeek[]; // these weekdays must have no classes
+  avoidInstructors: string[]; // skip sections taught by these instructors
 }
 
 export const defaultFilters: ScheduleFilters = {
@@ -23,6 +29,11 @@ export const defaultFilters: ScheduleFilters = {
   timeOfDay: 'any',
   compactness: 'any',
   daysOff: 'any',
+  earliestStart: null,
+  latestEnd: null,
+  maxGapHours: null,
+  requiredFreeDays: [],
+  avoidInstructors: [],
 };
 
 // Time-of-day buckets as [startHour, endHour) in 24-hour time.
@@ -106,6 +117,54 @@ function passesCompactness(entries: ScheduleEntry[], pref: Compactness): boolean
   return validDays >= daysWithGaps / 2;
 }
 
+function passesTimeBounds(entries: ScheduleEntry[], filters: ScheduleFilters): boolean {
+  const earliest = filters.earliestStart ? timeToMinutes(filters.earliestStart) : null;
+  const latest = filters.latestEnd ? timeToMinutes(filters.latestEnd) : null;
+  if (earliest === null && latest === null) return true;
+
+  for (const meeting of entryMeetings(entries)) {
+    if (earliest !== null && timeToMinutes(meeting.start) < earliest) return false;
+    if (latest !== null && timeToMinutes(meeting.end) > latest) return false;
+  }
+  return true;
+}
+
+function passesMaxGap(entries: ScheduleEntry[], maxGapHours: number | null): boolean {
+  if (maxGapHours === null) return true;
+  const limit = maxGapHours * 60;
+
+  const byDay = new Map<DayOfWeek, Array<{ start: number; end: number }>>();
+  for (const meeting of entryMeetings(entries)) {
+    const list = byDay.get(meeting.day) ?? [];
+    list.push({ start: timeToMinutes(meeting.start), end: timeToMinutes(meeting.end) });
+    byDay.set(meeting.day, list);
+  }
+
+  for (const list of byDay.values()) {
+    list.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].start - list[i - 1].end > limit) return false;
+    }
+  }
+  return true;
+}
+
+function passesRequiredFreeDays(entries: ScheduleEntry[], requiredFreeDays: DayOfWeek[]): boolean {
+  if (requiredFreeDays.length === 0) return true;
+  const active = new Set<DayOfWeek>();
+  for (const meeting of entryMeetings(entries)) active.add(meeting.day);
+  return requiredFreeDays.every((day) => !active.has(day));
+}
+
+function passesAvoidInstructors(entries: ScheduleEntry[], avoid: string[]): boolean {
+  if (avoid.length === 0) return true;
+  const blocked = new Set(avoid.map((name) => name.trim().toLowerCase()));
+  return entries.every((entry) => {
+    const instructor = entry.section.instructor?.trim().toLowerCase();
+    return !instructor || !blocked.has(instructor);
+  });
+}
+
 // A schedule passes when it satisfies every enabled preference.
 export function matchesFilters(entries: ScheduleEntry[], filters: ScheduleFilters): boolean {
   if (!filters.isEnabled) return true;
@@ -119,6 +178,10 @@ export function matchesFilters(entries: ScheduleEntry[], filters: ScheduleFilter
   return (
     passesDelivery(entries, filters.delivery) &&
     passesTimeOfDay(entries, filters.timeOfDay) &&
-    passesCompactness(entries, filters.compactness)
+    passesCompactness(entries, filters.compactness) &&
+    passesTimeBounds(entries, filters) &&
+    passesMaxGap(entries, filters.maxGapHours) &&
+    passesRequiredFreeDays(entries, filters.requiredFreeDays) &&
+    passesAvoidInstructors(entries, filters.avoidInstructors)
   );
 }
