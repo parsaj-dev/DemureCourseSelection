@@ -17,14 +17,17 @@ being reworked into a general, school-agnostic scheduler.
   course-export preset.
 - Conflict-free schedules ranked best-first by a weighted score (course coverage, gaps,
   days off, time-of-day fit, delivery fit).
-- Browse results in a weekly calendar with light/dark themes; a match-quality badge shows
-  how good each schedule is.
-- Filter by delivery mode, time of day, compactness, and days off.
-- Your entered data, selection, and preferences persist across refreshes.
-- Export your dataset to JSON, download a CSV template, or click a class to copy its
-  registration number.
+- Browse results in a weekly calendar or a best-first list; a match-quality badge shows how
+  good each schedule is.
+- Filter by delivery mode, time of day, compactness, and days off, plus hard limits:
+  earliest start, latest end, max gap, specific free days, and instructors to avoid.
+- Pin (lock) a section so every ranked schedule keeps it.
+- Save schedules you like and revisit them under the Saved tab.
+- Export a schedule to a calendar file (.ics), a spreadsheet (.csv), or copy all CRNs.
+- Your entered data, selection, preferences, pins, and saved schedules persist across
+  refreshes. Export your whole dataset to JSON or download a CSV template.
 
-Planned (see roadmap): exportable schedules (ICS/PNG/CSV), saved favorites, more filters.
+Planned (see roadmap): PNG export, visual polish, and accessibility passes.
 
 ## Tech stack
 
