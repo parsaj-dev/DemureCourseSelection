@@ -3,7 +3,13 @@ import { DayIntervalSet } from '../domain/intervals';
 import { MinHeap } from './heap';
 import { matchesFilters, type ScheduleFilters } from './filters';
 import { optimisticBound, scoreSchedule } from './scoring';
-import { toCourseRef, type GenerateResult, type ScheduleEntry, type ScoredSchedule } from './types';
+import {
+  scheduleSignature,
+  toCourseRef,
+  type GenerateResult,
+  type ScheduleEntry,
+  type ScoredSchedule,
+} from './types';
 
 export interface EngineOptions {
   // Maximum number of ranked schedules to keep. Bounds memory on large inputs.
@@ -41,7 +47,7 @@ export function generateSchedules(
   // Min-heap ordered by score then a stable key, so the worst kept schedule is always on top
   // and cheap to evict.
   const heap = new MinHeap<ScoredSchedule>(
-    (a, b) => a.score - b.score || scheduleKey(b).localeCompare(scheduleKey(a)),
+    (a, b) => a.score - b.score || scheduleSignature(b).localeCompare(scheduleSignature(a)),
   );
 
   const booked = new DayIntervalSet();
@@ -106,17 +112,10 @@ export function generateSchedules(
 
   const schedules = heap
     .toSortedArray()
-    .sort((a, b) => b.score - a.score || scheduleKey(a).localeCompare(scheduleKey(b)));
+    .sort((a, b) => b.score - a.score || scheduleSignature(a).localeCompare(scheduleSignature(b)));
 
   return {
     schedules,
     stats: { evaluated, returned: schedules.length, courseIds: selected.map((c) => c.id) },
   };
-}
-
-function scheduleKey(schedule: ScoredSchedule): string {
-  return schedule.entries
-    .map((entry) => entry.section.id)
-    .sort()
-    .join('-');
 }

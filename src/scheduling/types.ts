@@ -39,3 +39,12 @@ export interface GenerateResult {
 export function toCourseRef(course: Course): CourseRef {
   return { id: course.id, code: course.code, name: course.name };
 }
+
+// Stable identity for a schedule, independent of entry order. Used to break ranking ties
+// deterministically and to dedupe saved favorites.
+export function scheduleSignature(schedule: Schedule): string {
+  return schedule.entries
+    .map((entry) => entry.section.id)
+    .sort()
+    .join('-');
+}

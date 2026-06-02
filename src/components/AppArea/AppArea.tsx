@@ -3,6 +3,8 @@ import { CSSProperties, useState } from 'react';
 import { IconMoon, IconSun } from '@tabler/icons-react';
 import ConfigView from '../ConfigView/ConfigView';
 import CalendarView from '../CalendarView/CalendarView';
+import SavedView from '../SavedView/SavedView';
+import { useScheduleStore } from '../../store/scheduleStore';
 import { nord } from '../../theme/nord';
 
 const containerStyle: CSSProperties = {
@@ -27,6 +29,7 @@ function AppArea() {
   const { colorScheme, toggleColorScheme } = useMantineColorScheme();
   const isDark = colorScheme === 'dark';
   const [activeTab, setActiveTab] = useState<string | null>('configView');
+  const favoriteCount = useScheduleStore((s) => s.favorites.length);
 
   return (
     <Container style={containerStyle} fluid bg={isDark ? nord.night0 : nord.snow0}>
@@ -62,6 +65,9 @@ function AppArea() {
             <Tabs.List>
               <Tabs.Tab value="configView">Config View</Tabs.Tab>
               <Tabs.Tab value="calendarView">Calendar View</Tabs.Tab>
+              <Tabs.Tab value="savedView">
+                Saved{favoriteCount > 0 ? ` (${favoriteCount})` : ''}
+              </Tabs.Tab>
             </Tabs.List>
 
             <Tabs.Panel value="configView" my="lg" mx="xs">
@@ -69,6 +75,9 @@ function AppArea() {
             </Tabs.Panel>
             <Tabs.Panel value="calendarView" my="lg" mx="xs">
               <CalendarView />
+            </Tabs.Panel>
+            <Tabs.Panel value="savedView" my="lg" mx="xs">
+              <SavedView />
             </Tabs.Panel>
           </Tabs>
         </Paper>

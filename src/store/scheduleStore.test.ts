@@ -36,6 +36,8 @@ const reset = () => {
   useScheduleStore.setState({
     courses: [],
     selectedCourseIds: new Set(),
+    locks: {},
+    favorites: [],
     result: null,
     currentIndex: 0,
   });
@@ -104,6 +106,20 @@ describe('scheduleStore', () => {
     // Toggling the same lock again clears it.
     useScheduleStore.getState().toggleLock('A', 'A2');
     expect(useScheduleStore.getState().locks).toEqual({});
+  });
+
+  it('toggles favorites and dedupes by signature', () => {
+    const store = useScheduleStore.getState();
+    store.loadCourses(courses);
+    const result = store.generate();
+    const best = result.schedules[0];
+
+    useScheduleStore.getState().toggleFavorite(best);
+    expect(useScheduleStore.getState().favorites).toHaveLength(1);
+
+    // Saving the same schedule again removes it.
+    useScheduleStore.getState().toggleFavorite(best);
+    expect(useScheduleStore.getState().favorites).toHaveLength(0);
   });
 
   it('merges a manually added section into a new or existing course', () => {

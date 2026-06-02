@@ -3,26 +3,14 @@ import { Calendar, dayjsLocalizer } from 'react-big-calendar';
 import dayjs from 'dayjs';
 import updateLocale from 'dayjs/plugin/updateLocale';
 import 'react-big-calendar/lib/css/react-big-calendar.css';
-import {
-  Stack,
-  Group,
-  Button,
-  Text,
-  Alert,
-  Badge,
-  Menu,
-  useMantineColorScheme,
-} from '@mantine/core';
+import { Stack, Group, Button, Text, Alert, Badge, useMantineColorScheme } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import {
   IconChevronLeft,
   IconChevronRight,
   IconCheck,
   IconStar,
-  IconDownload,
-  IconCalendarPlus,
-  IconFileText,
-  IconCopy,
+  IconStarFilled,
   IconLock,
   IconLockOpen,
 } from '@tabler/icons-react';
@@ -30,9 +18,8 @@ import { useScheduleStore } from '../../store/scheduleStore';
 import { formatTime12h } from '../../domain/time';
 import { DAYS_OF_WEEK, type MeetingDelivery } from '../../domain/types';
 import { softQualityPercent } from '../../scheduling/scoring';
-import { scheduleToIcs } from '../../export/ics';
-import { scheduleToCsv, scheduleCrns } from '../../export/schedule';
-import { downloadTextFile } from '../../lib/file';
+import { scheduleSignature } from '../../scheduling/types';
+import { ExportMenu } from '../Schedule/ExportMenu';
 import { courseColors, nord } from '../../theme/nord';
 
 // Start weeks on Monday so the weekday columns read left to right as expected.
@@ -74,54 +61,29 @@ function CalendarView() {
   const goPrev = useScheduleStore((s) => s.goPrev);
   const locks = useScheduleStore((s) => s.locks);
   const toggleLock = useScheduleStore((s) => s.toggleLock);
+  const favorites = useScheduleStore((s) => s.favorites);
+  const toggleFavorite = useScheduleStore((s) => s.toggleFavorite);
 
   const total = result?.schedules.length ?? 0;
   const schedule = result?.schedules[currentIndex] ?? null;
+  const isSaved = schedule
+    ? favorites.some((f) => scheduleSignature(f) === scheduleSignature(schedule))
+    : false;
 
-  const copyToClipboard = (text: string, label: string) => {
+  const handleEventClick = (event: CourseEvent) => {
     navigator.clipboard
-      .writeText(text)
-      .then(() => {
+      .writeText(event.registrationCode)
+      .then(() =>
         notifications.show({
-          title: 'Copied',
-          message: label,
+          title: 'CRN Copied',
+          message: `CRN ${event.registrationCode} copied`,
           color: 'green',
           icon: <IconCheck size="1.1rem" />,
           withBorder: true,
           autoClose: 2000,
-        });
-      })
-      .catch(() => {
-        notifications.show({ title: 'Failed to copy', message: label, color: 'red' });
-      });
-  };
-
-  const handleEventClick = (event: CourseEvent) => {
-    copyToClipboard(event.registrationCode, `CRN ${event.registrationCode} copied`);
-  };
-
-  const exportIcs = () => {
-    if (!schedule) return;
-    downloadTextFile('schedule.ics', scheduleToIcs(schedule.entries), 'text/calendar');
-  };
-
-  const exportCsv = () => {
-    if (!schedule) return;
-    downloadTextFile('schedule.csv', scheduleToCsv(schedule.entries), 'text/csv');
-  };
-
-  const copyAllCrns = () => {
-    if (!schedule) return;
-    const crns = scheduleCrns(schedule.entries);
-    if (crns.length === 0) {
-      notifications.show({
-        title: 'No CRNs',
-        message: 'This schedule has no CRNs',
-        color: 'yellow',
-      });
-      return;
-    }
-    copyToClipboard(crns.join(', '), `${crns.length} CRNs copied`);
+        }),
+      )
+      .catch(() => notifications.show({ title: 'Failed to copy', message: 'CRN', color: 'red' }));
   };
 
   const events = useMemo<CourseEvent[]>(() => {
@@ -265,29 +227,16 @@ function CalendarView() {
           <Text size="sm" fw={500}>
             {schedule.courseCount} courses
           </Text>
-          <Menu shadow="md" position="bottom-end" withinPortal>
-            <Menu.Target>
-              <Button
-                size="xs"
-                variant="light"
-                color={isDark ? nord.frost1 : nord.frost3}
-                leftSection={<IconDownload size={14} />}
-              >
-                Export
-              </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-              <Menu.Item leftSection={<IconCalendarPlus size={14} />} onClick={exportIcs}>
-                Calendar file (.ics)
-              </Menu.Item>
-              <Menu.Item leftSection={<IconFileText size={14} />} onClick={exportCsv}>
-                Spreadsheet (.csv)
-              </Menu.Item>
-              <Menu.Item leftSection={<IconCopy size={14} />} onClick={copyAllCrns}>
-                Copy all CRNs
-              </Menu.Item>
-            </Menu.Dropdown>
-          </Menu>
+          <Button
+            size="xs"
+            variant={isSaved ? 'filled' : 'light'}
+            color={isDark ? nord.yellow : nord.frost3}
+            leftSection={isSaved ? <IconStarFilled size={14} /> : <IconStar size={14} />}
+            onClick={() => toggleFavorite(schedule)}
+          >
+            {isSaved ? 'Saved' : 'Save'}
+          </Button>
+          <ExportMenu entries={schedule.entries} color={isDark ? nord.frost1 : nord.frost3} />
         </Group>
       </Group>
 

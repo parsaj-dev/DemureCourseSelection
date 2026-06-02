@@ -3,7 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { Course, Section } from '../domain/types';
 import { generateSchedules } from '../scheduling/engine';
 import { defaultFilters, type ScheduleFilters } from '../scheduling/filters';
-import type { GenerateResult } from '../scheduling/types';
+import { scheduleSignature, type GenerateResult, type ScoredSchedule } from '../scheduling/types';
 
 interface ScheduleState {
   courses: Course[];
@@ -11,6 +11,8 @@ interface ScheduleState {
   filters: ScheduleFilters;
   // Pinned section per course (courseId -> sectionId). Locked courses always use that section.
   locks: Record<string, string>;
+  // Schedules the user has saved for later, newest first.
+  favorites: ScoredSchedule[];
   result: GenerateResult | null;
   currentIndex: number;
 
@@ -24,6 +26,9 @@ interface ScheduleState {
   setFiltersEnabled: (enabled: boolean) => void;
   // Pin or unpin a section for a course. Re-ranks immediately if a result is showing.
   toggleLock: (courseId: string, sectionId: string) => void;
+  // Save or unsave a schedule (deduped by signature).
+  toggleFavorite: (schedule: ScoredSchedule) => void;
+  removeFavorite: (signature: string) => void;
   generate: () => GenerateResult;
   clearResult: () => void;
   goNext: () => void;
@@ -38,6 +43,7 @@ interface PersistedState {
   selectedCourseIds: string[];
   filters: ScheduleFilters;
   locks: Record<string, string>;
+  favorites: ScoredSchedule[];
 }
 
 export const useScheduleStore = create<ScheduleState>()(
@@ -47,6 +53,7 @@ export const useScheduleStore = create<ScheduleState>()(
       selectedCourseIds: new Set(),
       filters: defaultFilters,
       locks: {},
+      favorites: [],
       result: null,
       currentIndex: 0,
 
@@ -112,6 +119,20 @@ export const useScheduleStore = create<ScheduleState>()(
         }
       },
 
+      toggleFavorite: (schedule) =>
+        set((state) => {
+          const signature = scheduleSignature(schedule);
+          const existing = state.favorites.filter((f) => scheduleSignature(f) !== signature);
+          // If it was already saved, the filter above removed it (toggle off).
+          if (existing.length !== state.favorites.length) return { favorites: existing };
+          return { favorites: [schedule, ...state.favorites] };
+        }),
+
+      removeFavorite: (signature) =>
+        set((state) => ({
+          favorites: state.favorites.filter((f) => scheduleSignature(f) !== signature),
+        })),
+
       generate: () => {
         const { courses, selectedCourseIds, filters, locks } = get();
         const result = generateSchedules(courses, selectedCourseIds, filters, { locks });
@@ -139,6 +160,7 @@ export const useScheduleStore = create<ScheduleState>()(
         selectedCourseIds: [...state.selectedCourseIds],
         filters: state.filters,
         locks: state.locks,
+        favorites: state.favorites,
       }),
       merge: (persisted, current) => {
         const saved = persisted as Partial<PersistedState> | undefined;
@@ -148,6 +170,7 @@ export const useScheduleStore = create<ScheduleState>()(
           // Fill in any filter fields added since the data was saved.
           filters: { ...defaultFilters, ...saved?.filters },
           locks: saved?.locks ?? {},
+          favorites: saved?.favorites ?? [],
           selectedCourseIds: new Set(saved?.selectedCourseIds ?? []),
         };
       },
