@@ -1,6 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  FileInput,
   Text,
   Stack,
   Checkbox,
@@ -10,21 +9,15 @@ import {
   Accordion,
   Switch,
   Group,
+  Divider,
   useMantineColorScheme,
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import {
-  IconUpload,
-  IconAlertCircle,
-  IconCalendar,
-  IconFilter,
-  IconCheck,
-  IconX,
-} from '@tabler/icons-react';
-import { parseSaitCsv } from '../../domain/import/saitCsv';
+import { IconAlertCircle, IconCalendar, IconFilter, IconCheck, IconX } from '@tabler/icons-react';
 import { useScheduleStore } from '../../store/scheduleStore';
 import { nord } from '../../theme/nord';
 import { ScheduleFilters } from '../Filters/ScheduleFilters';
+import DataSourcePanel from '../DataSource/DataSourcePanel';
 
 function ConfigView() {
   const { colorScheme } = useMantineColorScheme();
@@ -33,49 +26,20 @@ function ConfigView() {
   const courses = useScheduleStore((s) => s.courses);
   const selectedCourseIds = useScheduleStore((s) => s.selectedCourseIds);
   const filters = useScheduleStore((s) => s.filters);
-  const loadCourses = useScheduleStore((s) => s.loadCourses);
-  const clearCourses = useScheduleStore((s) => s.clearCourses);
   const toggleCourse = useScheduleStore((s) => s.toggleCourse);
   const setFiltersEnabled = useScheduleStore((s) => s.setFiltersEnabled);
   const generate = useScheduleStore((s) => s.generate);
 
-  const [file, setFile] = useState<File | null>(null);
-  const [parseErrors, setParseErrors] = useState<string[]>([]);
+  const [generateError, setGenerateError] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [accordionValue, setAccordionValue] = useState<string | null>('filters');
-
-  const handleFileChange = useCallback(
-    async (next: File | null) => {
-      setFile(next);
-      if (!next) {
-        setParseErrors([]);
-        clearCourses();
-        return;
-      }
-
-      try {
-        const content = await next.text();
-        const { courses: parsed, errors } = parseSaitCsv(content);
-        if (errors.length > 0) {
-          setParseErrors(errors);
-          clearCourses();
-          return;
-        }
-        setParseErrors([]);
-        loadCourses(parsed);
-      } catch {
-        setParseErrors(['Failed to read file content']);
-        clearCourses();
-      }
-    },
-    [clearCourses, loadCourses],
-  );
 
   const handleGenerate = useCallback(() => {
     setIsGenerating(true);
     try {
       const result = generate();
       if (result.schedules.length > 0) {
+        setGenerateError(null);
         notifications.show({
           title: 'Success',
           message: `Generated ${result.schedules.length} possible schedules`,
@@ -85,7 +49,7 @@ function ConfigView() {
           autoClose: 2000,
         });
       } else {
-        setParseErrors(['No valid schedule combinations found with the current filters']);
+        setGenerateError('No valid schedule combinations found with the current filters');
         notifications.show({
           title: 'No schedules found',
           message: 'Try adjusting your course selection or filters',
@@ -109,44 +73,24 @@ function ConfigView() {
 
   return (
     <Stack gap="md">
-      <FileInput
-        placeholder="Upload course data CSV"
-        label="Course Data File"
-        accept=".csv"
-        leftSection={<IconUpload size={14} />}
-        value={file}
-        onChange={handleFileChange}
-        description="Upload a CSV file containing course information"
-      />
-
-      {parseErrors.length > 0 && (
-        <Alert icon={<IconAlertCircle size={16} />} title="Validation Errors" color="red">
-          <Stack gap="xs">
-            {parseErrors.map((error, index) => (
-              <Text key={index} size="sm">
-                {error}
-              </Text>
-            ))}
-          </Stack>
-        </Alert>
-      )}
+      <DataSourcePanel />
 
       {sortedCourses.length > 0 && (
-        <Box>
-          <Text size="lg" fw={500} mb="md">
-            Available Courses:
-          </Text>
-          <Stack gap="xs">
-            {sortedCourses.map((course) => (
-              <Checkbox
-                key={course.id}
-                label={`${course.name} (${course.code})`}
-                checked={selectedCourseIds.has(course.id)}
-                onChange={() => toggleCourse(course.id)}
-              />
-            ))}
-          </Stack>
-        </Box>
+        <>
+          <Divider label="Courses" labelPosition="left" />
+          <Box>
+            <Stack gap="xs">
+              {sortedCourses.map((course) => (
+                <Checkbox
+                  key={course.id}
+                  label={`${course.name} (${course.code})`}
+                  checked={selectedCourseIds.has(course.id)}
+                  onChange={() => toggleCourse(course.id)}
+                />
+              ))}
+            </Stack>
+          </Box>
+        </>
       )}
 
       {sortedCourses.length > 0 && hasSelection && (
@@ -169,6 +113,12 @@ function ConfigView() {
               </Accordion.Panel>
             </Accordion.Item>
           </Accordion>
+
+          {generateError && (
+            <Alert icon={<IconAlertCircle size={16} />} title="No schedules" color="red">
+              {generateError}
+            </Alert>
+          )}
 
           <Button
             leftSection={<IconCalendar size={14} />}
