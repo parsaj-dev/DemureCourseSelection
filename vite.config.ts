@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: '/SaitDemureSelection/',
+  base: '/DemureCourseSelection/',
   test: {
     globals: true,
     environment: 'jsdom',

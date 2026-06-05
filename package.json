@@ -16,8 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "e2e": "yarn build && start-server-and-test preview:ci http://localhost:4173/SaitDemureSelection/ 'cypress run'",
-    "e2e:open": "yarn build && start-server-and-test preview:ci http://localhost:4173/SaitDemureSelection/ 'cypress open --e2e'",
+    "e2e": "yarn build && start-server-and-test preview:ci http://localhost:4173/DemureCourseSelection/ 'cypress run'",
+    "e2e:open": "yarn build && start-server-and-test preview:ci http://localhost:4173/DemureCourseSelection/ 'cypress open --e2e'",
     "predeploy": "yarn build",
     "deploy": "gh-pages -d dist"
   },

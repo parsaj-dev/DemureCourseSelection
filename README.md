@@ -58,7 +58,7 @@ yarn install
 yarn dev
 ```
 
-The dev server runs at http://localhost:5173/SaitDemureSelection/.
+The dev server runs at http://localhost:5173/DemureCourseSelection/.
 
 ## Scripts
 
