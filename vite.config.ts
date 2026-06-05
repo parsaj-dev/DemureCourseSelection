@@ -6,7 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: '/DemureCourseSelection/',
+  // Served from the root of the custom domain (demurecs.parsaj.dev), not a repo subpath.
+  base: '/',
   test: {
     globals: true,
     environment: 'jsdom',
