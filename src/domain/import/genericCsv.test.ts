@@ -24,6 +24,22 @@ describe('parseGenericCsv', () => {
     expect(a01.meetings[1]).toMatchObject({ day: 'Wednesday', delivery: 'Online' });
   });
 
+  it('ignores comment lines starting with # anywhere in the file', () => {
+    const csv = [
+      '# AI-generated sample — provenance note',
+      GENERIC_CSV_HEADER,
+      '# --- Section group divider ---',
+      'Intro to CS,CS 101,A01,Monday,09:00,10:00,In-person,Dr. Smith,Room 5',
+      '   # indented comment with leading whitespace',
+      'Intro to CS,CS 101,A01,Wednesday,09:00,10:00,Online,Dr. Smith,',
+    ].join('\n');
+
+    const { courses, errors } = parseGenericCsv(csv);
+    expect(errors).toEqual([]);
+    expect(courses).toHaveLength(1);
+    expect(courses[0].sections[0].meetings).toHaveLength(2);
+  });
+
   it('accepts delivery synonyms and mixed case days', () => {
     const csv = [
       GENERIC_CSV_HEADER,

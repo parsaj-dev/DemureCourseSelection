@@ -5,14 +5,14 @@ describe('App smoke', () => {
     });
   });
 
-  it('loads and shows the two main tabs', () => {
-    cy.contains('[role="tab"]', 'Config').should('be.visible');
-    cy.contains('[role="tab"]', 'Calendar').should('be.visible');
+  it('loads and shows the main tabs', () => {
+    cy.contains('[role="tab"]', '1. Set up').should('be.visible');
+    cy.contains('[role="tab"]', '2. Schedules').should('be.visible');
   });
 
-  it('prompts for data on the calendar tab before anything is generated', () => {
-    cy.contains('[role="tab"]', 'Calendar').click();
-    cy.contains('No Schedule Selected').should('be.visible');
+  it('prompts for data on the schedules tab before anything is generated', () => {
+    cy.contains('[role="tab"]', '2. Schedules').click();
+    cy.contains('No schedules yet').should('be.visible');
   });
 
   it('loads sample data, generates schedules, and ranks them best-first', () => {
@@ -22,9 +22,9 @@ describe('App smoke', () => {
     // Sample courses appear as selectable checkboxes.
     cy.contains('Intro to Programming').should('be.visible');
 
-    cy.contains('button', 'Generate Possible Schedules').click();
+    // Generating auto-advances to the Schedules tab where results are shown.
+    cy.contains('button', /Generate schedules/).click();
 
-    cy.contains('[role="tab"]', 'Calendar').click();
     cy.contains('Best match').should('be.visible');
     cy.contains(/Schedule 1 of/).should('be.visible');
   });
@@ -32,9 +32,8 @@ describe('App smoke', () => {
   it('saves a schedule and lists it under the Saved tab', () => {
     cy.contains('Sample').click();
     cy.contains('button', 'Load sample data').click();
-    cy.contains('button', 'Generate Possible Schedules').click();
+    cy.contains('button', /Generate schedules/).click();
 
-    cy.contains('[role="tab"]', 'Calendar').click();
     // Match the star button exactly so it is not confused with the "Saved" tab.
     cy.contains('button', /^Save$/).click();
     cy.contains('[role="tab"]', 'Saved (1)').click();
@@ -46,9 +45,8 @@ describe('App smoke', () => {
   it('browses all ranked schedules from the drawer', () => {
     cy.contains('Sample').click();
     cy.contains('button', 'Load sample data').click();
-    cy.contains('button', 'Generate Possible Schedules').click();
+    cy.contains('button', /Generate schedules/).click();
 
-    cy.contains('[role="tab"]', 'Calendar').click();
     cy.contains('button', 'Browse all').click();
     cy.contains('All schedules').should('be.visible');
     cy.contains('button', 'Viewing').should('be.visible');

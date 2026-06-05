@@ -47,7 +47,9 @@ function DataSourcePanel() {
   const loadCourses = useScheduleStore((s) => s.loadCourses);
   const clearCourses = useScheduleStore((s) => s.clearCourses);
 
-  const [mode, setMode] = useState<Mode>('upload');
+  // Default to Sample so a first-time user can try the app in one click; once they
+  // have their own data loaded, the upload/paste paths are the natural next step.
+  const [mode, setMode] = useState<Mode>(courses.length > 0 ? 'upload' : 'sample');
   const [format, setFormat] = useState<CsvFormat>('generic');
   const [file, setFile] = useState<File | null>(null);
   const [pasteText, setPasteText] = useState('');
@@ -130,10 +132,10 @@ function DataSourcePanel() {
         value={mode}
         onChange={(value) => setMode(value as Mode)}
         data={[
+          { value: 'sample', label: 'Sample' },
           { value: 'upload', label: 'Upload' },
           { value: 'paste', label: 'Paste' },
           { value: 'manual', label: 'Manual' },
-          { value: 'sample', label: 'Sample' },
         ]}
       />
 

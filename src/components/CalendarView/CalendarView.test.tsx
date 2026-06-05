@@ -40,7 +40,7 @@ describe('CalendarView', () => {
 
   it('prompts for data when no schedule has been generated', () => {
     renderView();
-    expect(screen.getByText('No Schedule Selected')).toBeInTheDocument();
+    expect(screen.getByText('No schedules yet')).toBeInTheDocument();
   });
 
   it('renders the generated schedule with its combination counter', () => {

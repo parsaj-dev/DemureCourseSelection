@@ -8,6 +8,9 @@
 //   Intro to CS,CS 101,A01,Wednesday,09:00,10:00,Online,Dr. Smith,
 //
 // Course + Section together identify a section; Code identifies the course.
+//
+// Lines whose first cell begins with '#' are treated as comments and ignored, so a file can
+// carry a provenance note or section dividers without breaking the import.
 
 import type { Course, DayOfWeek, MeetingDelivery, Section } from '../types';
 import { DAYS_OF_WEEK } from '../types';
@@ -37,8 +40,13 @@ function parseDelivery(value: string): MeetingDelivery | null {
   return null;
 }
 
+// A row is a comment when its first cell (ignoring surrounding whitespace) starts with '#'.
+function isCommentRow(row: string[]): boolean {
+  return row[0]?.trim().startsWith('#') ?? false;
+}
+
 export function parseGenericCsv(text: string): GenericCsvResult {
-  const rows = parseCsvRows(text);
+  const rows = parseCsvRows(text).filter((r) => !isCommentRow(r));
   if (rows.length < 2) {
     return { courses: [], errors: ['CSV needs a header row and at least one data row'] };
   }

@@ -19,6 +19,7 @@ function AppArea() {
   const isDark = colorScheme === 'dark';
   const [activeTab, setActiveTab] = useState<string | null>('configView');
   const favoriteCount = useScheduleStore((s) => s.favorites.length);
+  const resultCount = useScheduleStore((s) => s.result?.schedules.length ?? 0);
 
   return (
     <Box
@@ -60,15 +61,17 @@ function AppArea() {
           radius="md"
         >
           <Tabs.List>
-            <Tabs.Tab value="configView">Config</Tabs.Tab>
-            <Tabs.Tab value="calendarView">Calendar</Tabs.Tab>
+            <Tabs.Tab value="configView">1. Set up</Tabs.Tab>
+            <Tabs.Tab value="calendarView">
+              2. Schedules{resultCount > 0 ? ` (${resultCount})` : ''}
+            </Tabs.Tab>
             <Tabs.Tab value="savedView">
               Saved{favoriteCount > 0 ? ` (${favoriteCount})` : ''}
             </Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="configView" my="lg" mx="xs">
-            <ConfigView />
+            <ConfigView onGenerated={() => setActiveTab('calendarView')} />
           </Tabs.Panel>
           <Tabs.Panel value="calendarView" my="lg" mx="xs">
             <CalendarView />

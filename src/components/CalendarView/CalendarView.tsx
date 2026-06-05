@@ -156,8 +156,9 @@ function CalendarView() {
 
   if (!schedule) {
     return (
-      <Alert color="blue" title="No Schedule Selected">
-        Go to the Config tab, load some course data, and generate schedules.
+      <Alert color="blue" title="No schedules yet">
+        Head to the <strong>1. Set up</strong> tab, add some course data (or load the sample), pick
+        your courses, and hit <strong>Generate</strong>. Your ranked schedules will appear here.
       </Alert>
     );
   }
