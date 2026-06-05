@@ -20,7 +20,7 @@ describe('App smoke', () => {
     cy.contains('button', 'Load sample data').click();
 
     // Sample courses appear as selectable checkboxes.
-    cy.contains('Intro to Programming').should('be.visible');
+    cy.contains('Object-Oriented Programming 2').should('be.visible');
 
     // Generating auto-advances to the Schedules tab where results are shown.
     cy.contains('button', /Generate schedules/).click();
