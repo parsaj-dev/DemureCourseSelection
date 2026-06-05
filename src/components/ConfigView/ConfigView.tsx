@@ -102,7 +102,7 @@ function ConfigView({ onGenerated }: ConfigViewProps) {
             <Group gap={8} wrap="nowrap" align="flex-start">
               <IconDatabase size={16} style={{ marginTop: 2, flexShrink: 0 }} />
               <Text size="sm">
-                <strong>1. Add your courses</strong> below — upload a CSV/JSON, paste, enter them
+                <strong>1. Add your courses</strong> below - upload a CSV/JSON, paste, enter them
                 by hand, or hit <em>Sample</em> to try it instantly.
               </Text>
             </Group>

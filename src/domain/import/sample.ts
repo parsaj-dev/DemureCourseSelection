@@ -9,7 +9,7 @@ import sampleCsv from '../../../samples/sait-software-development-term3.csv?raw'
 // the app without preparing a file. It models a full Term 3 load for a Software Development
 // diploma with several competing sections per course (lecture/lab pairs, online vs in-person,
 // mornings/afternoons/evenings, plus weekend options) so the ranking engine has real
-// trade-offs to score. AI-generated demo data — instructors, rooms, and times are fictional.
+// trade-offs to score. AI-generated demo data - instructors, rooms, and times are fictional.
 export const SAMPLE_CSV = sampleCsv;
 
 // Downloadable starter file: the header plus two example rows the user can replace.
