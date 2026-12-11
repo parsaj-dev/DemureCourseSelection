@@ -2,7 +2,7 @@
 
 Goal: a project that reads as a real, finished tool, with claims a reader can check in the
 code or reproduce with one command. No invented users or numbers. Running cost stays at $0
-(static site on GitHub Pages). Tick items as they land.
+(static site on GitHub Pages). All items below landed on 2026-12-11 in PR #1.
 
 ## What it is now (2026-12-11)
 
@@ -29,33 +29,33 @@ What holds it back:
 ## What makes it stronger
 
 1. **Engine, done properly**
-   - [ ] Limits (must hold) and preferences (ranked) are separate things. No master switch.
-   - [ ] Per-section limits (earliest start, latest end, free days, avoided instructors)
+   - [x] Limits (must hold) and preferences (ranked) are separate things. No master switch.
+   - [x] Per-section limits (earliest start, latest end, free days, avoided instructors)
          filter candidates before the search; "at least N weekdays free" prunes during it.
-   - [ ] Complete coverage search: iterative deepening on dropped courses, so the result
+   - [x] Complete coverage search: iterative deepening on dropped courses, so the result
          always fits the most courses possible. Checked against a brute-force oracle.
-   - [ ] A bound that actually prunes: days used only grow, and time-of-day and delivery
+   - [x] A bound that actually prunes: days used only grow, and time-of-day and delivery
          fractions are bounded from per-course best cases. Soundness test: pruned run
          equals unpruned run.
-   - [ ] Most-constrained course first. A node budget with an honest "stopped early" flag.
-   - [ ] Search stats (nodes, pruned, kept, time) returned and shown.
-   - [ ] Every day of the week counts toward "days with classes".
-   - [ ] Diagnosis when courses do not fit: which limit removes which course, which pairs
+   - [x] Most-constrained course first. A node budget with an honest "stopped early" flag.
+   - [x] Search stats (nodes, pruned, kept, time) returned and shown.
+   - [x] Every day of the week counts toward "days with classes".
+   - [x] Diagnosis when courses do not fit: which limit removes which course, which pairs
          of courses always overlap.
 2. **A UI worth the engine**
-   - [ ] Landing with the use case in one sentence and a one-click sample term.
-   - [ ] Results update as you change courses, limits and preferences. No Generate button.
-   - [ ] Own weekly timetable grid (no dates), and a day-by-day agenda on phones.
-   - [ ] "Why it ranks here": the score broken into its parts, in plain words.
-   - [ ] Section table with pin, registration codes and copy.
-   - [ ] Share a timetable as a link (encoded in the URL, no server).
-   - [ ] Saved timetables, export (.ics, .csv, image), a short How it works page.
-   - [ ] Own tokens and type, light and dark, 390px and laptop widths.
+   - [x] Landing with the use case in one sentence and a one-click sample term.
+   - [x] Results update as you change courses, limits and preferences. No Generate button.
+   - [x] Own weekly timetable grid (no dates), and a day-by-day agenda on phones.
+   - [x] "Why it ranks here": the score broken into its parts, in plain words.
+   - [x] Section table with pin, registration codes and copy.
+   - [x] Share a timetable as a link (encoded in the URL, no server).
+   - [x] Saved timetables, export (.ics, .csv, image), a short How it works page.
+   - [x] Own tokens and type, light and dark, 390px and laptop widths.
 3. **Proof**
-   - [ ] Unit tests for the new engine behaviour, component tests, Cypress e2e on the main
+   - [x] Unit tests for the new engine behaviour, component tests, Cypress e2e on the main
          flows, format check in CI.
-   - [ ] `yarn bench`: a reproducible benchmark; the README quotes its output.
-   - [ ] README with new screenshots, an honest architecture note and a limits section.
+   - [x] `yarn bench`: a reproducible benchmark; the README quotes its output.
+   - [x] README with new screenshots, an honest architecture note and a limits section.
 
 ## What gets cut
 

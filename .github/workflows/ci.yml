@@ -39,11 +39,7 @@ jobs:
           node-version: 24
       - name: Enable Corepack
         run: corepack enable
-      - name: Run Cypress
-        uses: cypress-io/github-action@v6
-        with:
-          install-command: yarn install --immutable
-          build: yarn build
-          start: yarn preview:ci
-          wait-on: 'http://127.0.0.1:4173/'
-          wait-on-timeout: 120
+      - name: Install dependencies
+        run: yarn install --immutable
+      - name: Build, serve and run Cypress
+        run: yarn e2e
