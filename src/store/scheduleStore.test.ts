@@ -1,146 +1,202 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import type { Course, Meeting, Section } from '../domain/types';
+import { defaultFilters } from '../scheduling/filters';
+import { scheduleSignature } from '../scheduling/types';
 import { useScheduleStore } from './scheduleStore';
-import type { Course } from '../domain/types';
 
-const courses: Course[] = [
-  {
-    id: 'A',
-    code: 'A 100',
-    name: 'Alpha',
-    sections: [
-      {
-        id: 'A1',
-        meetings: [{ day: 'Monday', start: '09:00', end: '10:00', delivery: 'In-person' }],
-      },
-      {
-        id: 'A2',
-        meetings: [{ day: 'Tuesday', start: '09:00', end: '10:00', delivery: 'Online' }],
-      },
-    ],
-  },
-  {
-    id: 'B',
-    code: 'B 100',
-    name: 'Beta',
-    sections: [
-      {
-        id: 'B1',
-        meetings: [{ day: 'Wednesday', start: '09:00', end: '10:00', delivery: 'In-person' }],
-      },
-    ],
-  },
+const section = (id: string, day: Meeting['day'], delivery: Meeting['delivery']): Section => ({
+  id,
+  meetings: [{ day, start: '09:00', end: '10:00', delivery }],
+});
+
+const course = (id: string, name: string, sections: Section[]): Course => ({
+  id,
+  code: `${id} 100`,
+  name,
+  sections,
+});
+
+const courses = [
+  course('A', 'Alpha', [section('A1', 'Monday', 'In-person'), section('A2', 'Tuesday', 'Online')]),
+  course('B', 'Beta', [section('B1', 'Wednesday', 'In-person')]),
 ];
 
-const reset = () => {
-  localStorage.clear();
-  useScheduleStore.setState({
-    courses: [],
-    selectedCourseIds: new Set(),
-    locks: {},
-    favorites: [],
-    result: null,
-    currentIndex: 0,
-  });
+const getState = useScheduleStore.getState;
+const signatures = () => getState().result?.schedules.map(scheduleSignature);
+const currentSignature = () => {
+  const { currentIndex, result } = getState();
+  return scheduleSignature(result!.schedules[currentIndex]);
 };
 
 describe('scheduleStore', () => {
-  beforeEach(reset);
-
-  it('selects every course when a dataset loads', () => {
-    useScheduleStore.getState().loadCourses(courses);
-    expect([...useScheduleStore.getState().selectedCourseIds].sort()).toEqual(['A', 'B']);
+  beforeEach(() => {
+    localStorage.clear();
+    useScheduleStore.setState({
+      courses: [],
+      selectedCourseIds: new Set(),
+      filters: defaultFilters,
+      locks: {},
+      favorites: [],
+      result: null,
+      searchMs: 0,
+      currentIndex: 0,
+    });
   });
 
-  it('toggling a course clears the current result', () => {
-    const store = useScheduleStore.getState();
-    store.loadCourses(courses);
-    store.generate();
-    expect(useScheduleStore.getState().result).not.toBeNull();
+  it('selects every course and ranks schedules immediately when a dataset loads', () => {
+    getState().loadCourses(courses);
 
-    useScheduleStore.getState().toggleCourse('B');
-    expect(useScheduleStore.getState().result).toBeNull();
-    expect(useScheduleStore.getState().selectedCourseIds.has('B')).toBe(false);
+    expect(getState().selectedCourseIds).toEqual(new Set(['A', 'B']));
+    expect(signatures()).toEqual(['A1-B1', 'A2-B1']);
   });
 
-  it('generates schedules and clamps navigation to the available range', () => {
-    const store = useScheduleStore.getState();
+  it('re-ranks when a course is deselected or reselected', () => {
+    const store = getState();
     store.loadCourses(courses);
-    const result = store.generate();
-    expect(result.schedules.length).toBe(2);
 
-    useScheduleStore.getState().goPrev();
-    expect(useScheduleStore.getState().currentIndex).toBe(0);
+    store.toggleCourse('B');
+    expect(getState().selectedCourseIds).toEqual(new Set(['A']));
+    expect(signatures()).toEqual(['A1', 'A2']);
 
-    useScheduleStore.getState().goNext();
-    expect(useScheduleStore.getState().currentIndex).toBe(1);
-    useScheduleStore.getState().goNext();
-    expect(useScheduleStore.getState().currentIndex).toBe(1);
+    store.toggleCourse('B');
+    expect(signatures()).toEqual(['A1-B1', 'A2-B1']);
   });
 
-  it('persists the dataset and selection to localStorage but not the result', () => {
-    const store = useScheduleStore.getState();
+  it('clears the result and search state when the last course is deselected', () => {
+    const store = getState();
+    store.loadCourses([courses[0]]);
+    store.setIndex(1);
+    store.toggleCourse('A');
+
+    expect(getState()).toMatchObject({
+      selectedCourseIds: new Set(),
+      result: null,
+      searchMs: 0,
+      currentIndex: 0,
+    });
+  });
+
+  it('re-ranks after a preference changes and keeps viewing the same schedule at its new index', () => {
+    const store = getState();
     store.loadCourses(courses);
-    store.generate();
+    const viewing = currentSignature();
+    expect(getState().currentIndex).toBe(0);
+
+    store.setFilters({ ...defaultFilters, delivery: 'online' });
+
+    expect(signatures()).toEqual(['A2-B1', 'A1-B1']);
+    expect(getState().currentIndex).toBe(1);
+    expect(currentSignature()).toBe(viewing);
+  });
+
+  it('resets to index zero when the viewed schedule disappears', () => {
+    const store = getState();
+    store.loadCourses(courses);
+    store.setIndex(1);
+    const viewing = currentSignature();
+
+    store.setFilters({ ...defaultFilters, requiredFreeDays: ['Tuesday'] });
+
+    expect(signatures()).toEqual(['A1-B1']);
+    expect(signatures()).not.toContain(viewing);
+    expect(getState().currentIndex).toBe(0);
+  });
+
+  it('re-ranks when a section is pinned and when it is unpinned', () => {
+    const store = getState();
+    store.loadCourses(courses);
+
+    store.toggleLock('A', 'A2');
+    expect(getState().locks).toEqual({ A: 'A2' });
+    expect(signatures()).toEqual(['A2-B1']);
+
+    store.toggleLock('A', 'A2');
+    expect(getState().locks).toEqual({});
+    expect(signatures()).toEqual(['A1-B1', 'A2-B1']);
+  });
+
+  it('removes a course from its schedules and clears its pin', () => {
+    const store = getState();
+    store.loadCourses(courses);
+    store.toggleLock('A', 'A2');
+    store.toggleLock('B', 'B1');
+
+    store.removeCourse('A');
+
+    expect(getState().courses).toEqual([courses[1]]);
+    expect(getState().selectedCourseIds).toEqual(new Set(['B']));
+    expect(getState().locks).toEqual({ B: 'B1' });
+    expect(signatures()).toEqual(['B1']);
+  });
+
+  it('toggles equivalent favorites by signature and removes a specific favorite', () => {
+    const store = getState();
+    store.loadCourses(courses);
+    const [first, second] = getState().result!.schedules;
+    const equivalent = { ...first, entries: [...first.entries].reverse(), score: first.score - 1 };
+
+    store.toggleFavorite(first);
+    store.toggleFavorite(second);
+    expect(getState().favorites).toEqual([second, first]);
+
+    store.toggleFavorite(equivalent);
+    expect(getState().favorites).toEqual([second]);
+
+    store.toggleFavorite(first);
+    store.removeFavorite(scheduleSignature(second));
+    expect(getState().favorites).toEqual([first]);
+  });
+
+  it('clamps navigation to the available schedule indices', () => {
+    const store = getState();
+    store.setIndex(5);
+    store.goNext();
+    expect(getState().currentIndex).toBe(0);
+
+    store.loadCourses(courses);
+    store.setIndex(100);
+    expect(getState().currentIndex).toBe(1);
+    store.goNext();
+    expect(getState().currentIndex).toBe(1);
+    store.goPrev();
+    expect(getState().currentIndex).toBe(0);
+    store.goPrev();
+    expect(getState().currentIndex).toBe(0);
+    store.goNext();
+    expect(getState().currentIndex).toBe(1);
+    store.setIndex(-5);
+    expect(getState().currentIndex).toBe(0);
+  });
+
+  it('persists the inputs and favorites with the selection serialized as an array', () => {
+    const store = getState();
+    const filters = { ...defaultFilters, delivery: 'online' } as const;
+    store.loadCourses(courses);
+    store.toggleCourse('B');
+    store.setFilters(filters);
+    store.toggleLock('A', 'A2');
+    const favorite = getState().result!.schedules[0];
+    store.toggleFavorite(favorite);
 
     const raw = localStorage.getItem('demure-course-selection');
     expect(raw).not.toBeNull();
-    const persisted = JSON.parse(raw!).state;
-    expect(persisted.courses).toHaveLength(2);
-    expect(persisted.selectedCourseIds.sort()).toEqual(['A', 'B']);
-    expect(persisted.result).toBeUndefined();
-  });
-
-  it('toggling a lock pins a section and re-ranks the result', () => {
-    const store = useScheduleStore.getState();
-    store.loadCourses(courses);
-    store.generate();
-
-    useScheduleStore.getState().toggleLock('A', 'A2');
-    expect(useScheduleStore.getState().locks).toEqual({ A: 'A2' });
-    const result = useScheduleStore.getState().result!;
-    for (const schedule of result.schedules) {
-      const a = schedule.entries.find((e) => e.course.id === 'A');
-      if (a) expect(a.section.id).toBe('A2');
-    }
-
-    // Toggling the same lock again clears it.
-    useScheduleStore.getState().toggleLock('A', 'A2');
-    expect(useScheduleStore.getState().locks).toEqual({});
-  });
-
-  it('toggles favorites and dedupes by signature', () => {
-    const store = useScheduleStore.getState();
-    store.loadCourses(courses);
-    const result = store.generate();
-    const best = result.schedules[0];
-
-    useScheduleStore.getState().toggleFavorite(best);
-    expect(useScheduleStore.getState().favorites).toHaveLength(1);
-
-    // Saving the same schedule again removes it.
-    useScheduleStore.getState().toggleFavorite(best);
-    expect(useScheduleStore.getState().favorites).toHaveLength(0);
-  });
-
-  it('merges a manually added section into a new or existing course', () => {
-    const make = (id: string) => ({
-      id,
-      meetings: [
-        { day: 'Monday' as const, start: '09:00', end: '10:00', delivery: 'Online' as const },
-      ],
+    expect(JSON.parse(raw!).state).toEqual({
+      courses: JSON.parse(JSON.stringify(courses)),
+      selectedCourseIds: ['A'],
+      filters,
+      locks: { A: 'A2' },
+      favorites: JSON.parse(JSON.stringify([favorite])),
     });
+  });
 
-    const store = useScheduleStore.getState();
-    store.addSection({ code: 'CS 101', name: 'Intro' }, make('s1'));
-    let state = useScheduleStore.getState();
-    expect(state.courses).toHaveLength(1);
-    expect(state.courses[0].id).toBe('CS101');
-    expect(state.selectedCourseIds.has('CS101')).toBe(true);
+  it('re-ranks when adding sections to a new or existing course', () => {
+    const store = getState();
+    store.addSection({ code: 'CS 101', name: 'Intro' }, section('s1', 'Monday', 'Online'));
+    expect(getState().selectedCourseIds).toEqual(new Set(['CS101']));
+    expect(signatures()).toEqual(['s1']);
 
-    // Same code (whitespace and case insensitive) appends rather than duplicating.
-    useScheduleStore.getState().addSection({ code: 'cs101', name: 'Intro' }, make('s2'));
-    state = useScheduleStore.getState();
-    expect(state.courses).toHaveLength(1);
-    expect(state.courses[0].sections).toHaveLength(2);
+    store.addSection({ code: 'cs101', name: 'Intro' }, section('s2', 'Tuesday', 'Online'));
+    expect(getState().courses).toHaveLength(1);
+    expect(signatures()).toEqual(['s1', 's2']);
   });
 });
