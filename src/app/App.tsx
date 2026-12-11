@@ -18,7 +18,9 @@ export default function App() {
   const route = useRoute();
 
   return (
-    <MantineProvider theme={theme} defaultColorScheme="auto">
+    // Light unless the visitor has picked a theme with the toggle. Mantine keeps that choice
+    // in localStorage, so it survives a reload; the system setting is deliberately ignored.
+    <MantineProvider theme={theme} defaultColorScheme="light">
       <div className={classes.shell}>
         <Header route={route} />
         <main className={classes.main}>
