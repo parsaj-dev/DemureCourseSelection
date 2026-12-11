@@ -33,6 +33,29 @@ describe('App', () => {
     ).toBeInTheDocument();
   });
 
+  it('opens in the light theme even when the system prefers dark, and remembers a pick', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...original(query),
+      matches: query.includes('prefers-color-scheme: dark'),
+    })) as typeof window.matchMedia;
+    try {
+      const user = userEvent.setup();
+      const first = render(<App />);
+      expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'light');
+
+      await user.click(screen.getByRole('button', { name: 'Toggle color scheme' }));
+      expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+
+      // A fresh mount stands in for a reload: the stored choice wins over the default.
+      first.unmount();
+      render(<App />);
+      expect(document.documentElement).toHaveAttribute('data-mantine-color-scheme', 'dark');
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it('ranks the sample term as soon as it is loaded, with no generate step', async () => {
     const user = userEvent.setup();
     render(<App />);

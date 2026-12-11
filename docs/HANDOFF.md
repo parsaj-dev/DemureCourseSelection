@@ -1,6 +1,6 @@
 # Handoff
 
-State as of 2026-12-11, after the v2 rebuild (PR #1). The plan is in `docs/PLAN.md`.
+State as of 2026-12-11, after the v2 rebuild (PR #1) and the light-by-default change. The plan is in `docs/PLAN.md`.
 
 ## Where things stand
 
@@ -30,6 +30,13 @@ without extra setup; it runs in CI on every pull request.
 (`.playwright-mcp/readme-shots.js`): sample term, Saturday kept free, morning preference,
 at 1440x900 and 390x844 in both themes. Retake them after a visible UI change.
 
+## Theme
+
+Light is the default for everyone who has not used the toggle; the system setting is
+ignored on purpose (owner's call, 2026-12-11). The toggle's choice is kept in
+`localStorage` by Mantine and wins on later visits. A test in `src/app/App.test.tsx` holds
+this.
+
 ## Conventions
 
 - No em dashes anywhere. Commits are plain, authored by the owner, no co-author trailer.
@@ -38,5 +45,6 @@ at 1440x900 and 390x844 in both themes. Retake them after a visible UI change.
 
 ## Open
 
-- parsaj.dev still describes the old version of this project.
+- parsaj.dev still describes the old version of this project. A separate run is doing the
+  site entries; leave the card alone from here.
 - Ideas, not commitments, are at the end of `docs/ARCHITECTURE.md`.
