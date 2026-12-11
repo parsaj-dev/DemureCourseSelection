@@ -34,11 +34,6 @@ jobs:
       - name: Cypress e2e
         run: yarn e2e
 
-  build: yarn build
-          start: yarn preview:ci
-          wait-on: 'http://127.0.0.1:4173/'
-          wait-on-timeout: 120
-
   build:
     name: Build
     needs: test
