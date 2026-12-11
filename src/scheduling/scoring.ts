@@ -1,157 +1,182 @@
 import { timeToMinutes } from '../domain/time';
-import { WEEKDAYS, type DayOfWeek } from '../domain/types';
-import type { ScheduleFilters } from './filters';
+import { DAYS_OF_WEEK, type DayOfWeek } from '../domain/types';
+import { TIME_RANGES, type ScheduleFilters } from './filters';
 import type { ScheduleEntry } from './types';
 
-// Each enabled schedule is graded on a handful of normalized [0, 1] criteria and combined
-// into a single weighted score, so results come out best-first instead of in an arbitrary
-// order. Coverage is weighted high enough to dominate: a schedule that fits more of the
-// requested courses always outranks one that fits fewer, and the softer criteria only break
-// ties among schedules with the same coverage.
+// A schedule is graded on up to four criteria, each normalized to [0, 1], and the grades
+// are combined into one score out of 100. Two criteria always apply (fewer days with
+// classes, and how the classes sit within a day). The other two only count when the
+// student has stated a preference, so "no preference" never hands out free points.
 
 export interface ScoreBreakdown {
-  coverage: number;
-  gaps: number;
-  daysOff: number;
-  timeOfDay: number;
-  delivery: number;
+  days: number;
+  spacing: number;
+  // null when the student has no preference, so the criterion is left out of the score.
+  timeOfDay: number | null;
+  delivery: number | null;
 }
+
+export type Criterion = keyof ScoreBreakdown;
 
 export interface ScoreResult {
   score: number;
   breakdown: ScoreBreakdown;
 }
 
-export const SCORE_WEIGHTS = {
-  coverage: 1000,
-  gaps: 25,
-  daysOff: 20,
-  timeOfDay: 15,
-  delivery: 10,
-} as const;
-
-// Total idle time above this (in minutes) is treated as maximally bad for the gap score.
-const GAP_CAP_MINUTES = 8 * 60;
-
-const TIME_RANGES: Record<'morning' | 'afternoon' | 'evening', { start: number; end: number }> = {
-  morning: { start: 8 * 60, end: 12 * 60 },
-  afternoon: { start: 12 * 60, end: 17 * 60 },
-  evening: { start: 17 * 60, end: 21 * 60 },
+export const SCORE_WEIGHTS: Record<Criterion, number> = {
+  days: 35,
+  spacing: 30,
+  timeOfDay: 20,
+  delivery: 15,
 };
 
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
+// Weekly idle time at or above this (in minutes) scores zero on compact spacing.
+const IDLE_CAP_MINUTES = 8 * 60;
 
-function meetingsOf(entries: ScheduleEntry[]) {
-  return entries.flatMap((entry) => entry.section.meetings);
+// With the "breaks" preference, a pause this long between two classes counts as a break.
+const BREAK_MIN_MINUTES = 30;
+const BREAK_MAX_MINUTES = 120;
+
+// Plain facts about a schedule. The UI shows these, and the score is computed from them.
+export interface ScheduleFacts {
+  daysWithClasses: number;
+  days: DayOfWeek[];
+  earliestStart: string | null;
+  latestEnd: string | null;
+  // Idle minutes between consecutive classes, summed over the week.
+  idleMinutes: number;
+  longestGapMinutes: number;
+  // Pairs of consecutive classes on the same day, and how many have a 30 to 120 min pause.
+  transitions: number;
+  breaks: number;
+  classMinutes: number;
+  meetings: number;
+  onlineMeetings: number;
 }
 
-// Sum of idle minutes between consecutive meetings on each day.
-function totalGapMinutes(entries: ScheduleEntry[]): number {
+export function scheduleFacts(entries: ScheduleEntry[]): ScheduleFacts {
   const byDay = new Map<DayOfWeek, Array<{ start: number; end: number }>>();
-  for (const meeting of meetingsOf(entries)) {
-    const list = byDay.get(meeting.day) ?? [];
-    list.push({ start: timeToMinutes(meeting.start), end: timeToMinutes(meeting.end) });
-    byDay.set(meeting.day, list);
-  }
+  let meetings = 0;
+  let onlineMeetings = 0;
+  let classMinutes = 0;
+  let earliest: string | null = null;
+  let latest: string | null = null;
 
-  let total = 0;
-  for (const list of byDay.values()) {
-    if (list.length < 2) continue;
-    list.sort((a, b) => a.start - b.start);
-    for (let i = 1; i < list.length; i++) {
-      total += Math.max(0, list[i].start - list[i - 1].end);
+  for (const entry of entries) {
+    for (const meeting of entry.section.meetings) {
+      const start = timeToMinutes(meeting.start);
+      const end = timeToMinutes(meeting.end);
+      const list = byDay.get(meeting.day) ?? [];
+      list.push({ start, end });
+      byDay.set(meeting.day, list);
+
+      meetings++;
+      if (meeting.delivery === 'Online') onlineMeetings++;
+      classMinutes += end - start;
+      if (earliest === null || start < timeToMinutes(earliest)) earliest = meeting.start;
+      if (latest === null || end > timeToMinutes(latest)) latest = meeting.end;
     }
   }
-  return total;
+
+  let idleMinutes = 0;
+  let longestGapMinutes = 0;
+  let transitions = 0;
+  let breaks = 0;
+  for (const list of byDay.values()) {
+    list.sort((a, b) => a.start - b.start);
+    for (let i = 1; i < list.length; i++) {
+      const gap = Math.max(0, list[i].start - list[i - 1].end);
+      idleMinutes += gap;
+      longestGapMinutes = Math.max(longestGapMinutes, gap);
+      transitions++;
+      if (gap >= BREAK_MIN_MINUTES && gap <= BREAK_MAX_MINUTES) breaks++;
+    }
+  }
+
+  return {
+    daysWithClasses: byDay.size,
+    days: DAYS_OF_WEEK.filter((day) => byDay.has(day)),
+    earliestStart: earliest,
+    latestEnd: latest,
+    idleMinutes,
+    longestGapMinutes,
+    transitions,
+    breaks,
+    classMinutes,
+    meetings,
+    onlineMeetings,
+  };
 }
 
-function freeWeekdays(entries: ScheduleEntry[]): number {
-  const used = new Set<DayOfWeek>();
-  for (const meeting of meetingsOf(entries)) used.add(meeting.day);
-  return WEEKDAYS.filter((day) => !used.has(day)).length;
+// Fewer days with classes is better. One day scores 1, all seven score 0.
+export function daysScore(daysWithClasses: number): number {
+  if (daysWithClasses <= 1) return 1;
+  return (DAYS_OF_WEEK.length - daysWithClasses) / (DAYS_OF_WEEK.length - 1);
 }
 
-function timeOfDayScore(entries: ScheduleEntry[], filters: ScheduleFilters): number {
-  if (!filters.isEnabled || filters.timeOfDay === 'any') return 1;
+// Less waiting between classes is better. No idle time scores 1, eight hours a week or
+// more scores 0.
+export function compactSpacingScore(idleMinutes: number): number {
+  return 1 - Math.min(1, idleMinutes / IDLE_CAP_MINUTES);
+}
+
+function spacingScore(facts: ScheduleFacts, filters: ScheduleFilters): number {
+  if (filters.spacing === 'breaks') {
+    return facts.transitions === 0 ? 1 : facts.breaks / facts.transitions;
+  }
+  return compactSpacingScore(facts.idleMinutes);
+}
+
+// Does this meeting count toward the time-of-day preference?
+export function matchesTimeOfDay(start: string, filters: ScheduleFilters): boolean {
+  if (filters.timeOfDay === 'any') return true;
   const range = TIME_RANGES[filters.timeOfDay];
-  const meetings = meetingsOf(entries);
-  if (meetings.length === 0) return 1;
-  const inRange = meetings.filter((m) => {
-    const start = timeToMinutes(m.start);
-    return start >= range.start && start < range.end;
-  }).length;
-  return inRange / meetings.length;
+  const minutes = timeToMinutes(start);
+  return minutes >= range.start && minutes < range.end;
 }
 
-function deliveryScore(entries: ScheduleEntry[], filters: ScheduleFilters): number {
-  if (!filters.isEnabled || filters.delivery === 'any') return 1;
-  const meetings = meetingsOf(entries);
-  if (meetings.length === 0) return 1;
-  const online = meetings.filter((m) => m.delivery === 'Online').length;
-
-  if (filters.delivery === 'online') return online / meetings.length;
-  if (filters.delivery === 'inPerson') return (meetings.length - online) / meetings.length;
-  // Hybrid: best when the split between online and in-person is even.
-  const onlineFraction = online / meetings.length;
-  return 1 - Math.abs(0.5 - onlineFraction) * 2;
+function timeOfDayScore(entries: ScheduleEntry[], filters: ScheduleFilters): number | null {
+  if (filters.timeOfDay === 'any') return null;
+  let total = 0;
+  let matching = 0;
+  for (const entry of entries) {
+    for (const meeting of entry.section.meetings) {
+      total++;
+      if (matchesTimeOfDay(meeting.start, filters)) matching++;
+    }
+  }
+  return total === 0 ? 1 : matching / total;
 }
 
-export function scoreSchedule(
-  entries: ScheduleEntry[],
-  totalCourses: number,
-  filters: ScheduleFilters,
-): ScoreResult {
-  const coverage = totalCourses === 0 ? 0 : entries.length / totalCourses;
-
-  // "Spread" preference inverts the gap score so bigger gaps are rewarded instead.
-  const gapFraction = clamp01(totalGapMinutes(entries) / GAP_CAP_MINUTES);
-  const wantsSpread = filters.isEnabled && filters.compactness === 'spread';
-  const gaps = wantsSpread ? gapFraction : 1 - gapFraction;
-
-  const daysOff = freeWeekdays(entries) / WEEKDAYS.length;
-  const timeOfDay = timeOfDayScore(entries, filters);
-  const delivery = deliveryScore(entries, filters);
-
-  const breakdown: ScoreBreakdown = { coverage, gaps, daysOff, timeOfDay, delivery };
-
-  const score =
-    SCORE_WEIGHTS.coverage * coverage +
-    SCORE_WEIGHTS.gaps * gaps +
-    SCORE_WEIGHTS.daysOff * daysOff +
-    SCORE_WEIGHTS.timeOfDay * timeOfDay +
-    SCORE_WEIGHTS.delivery * delivery;
-
-  return { score, breakdown };
+function deliveryScore(facts: ScheduleFacts, filters: ScheduleFilters): number | null {
+  if (filters.delivery === 'any') return null;
+  if (facts.meetings === 0) return 1;
+  const online = facts.onlineMeetings / facts.meetings;
+  return filters.delivery === 'online' ? online : 1 - online;
 }
 
-// A 0-100 quality reading from the soft criteria only (coverage excluded, since dropped
-// courses are usually out of the student's hands). Useful as a friendly "how nice is this
-// schedule" badge in the UI.
-export function softQualityPercent(breakdown: ScoreBreakdown): number {
-  const softMax =
-    SCORE_WEIGHTS.gaps + SCORE_WEIGHTS.daysOff + SCORE_WEIGHTS.timeOfDay + SCORE_WEIGHTS.delivery;
-  const soft =
-    SCORE_WEIGHTS.gaps * breakdown.gaps +
-    SCORE_WEIGHTS.daysOff * breakdown.daysOff +
-    SCORE_WEIGHTS.timeOfDay * breakdown.timeOfDay +
-    SCORE_WEIGHTS.delivery * breakdown.delivery;
-  return Math.round((soft / softMax) * 100);
+// Weighted mean of the criteria that apply, scaled to 0-100. Also used by the search with
+// optimistic per-criterion values to get an upper bound, which is valid because the result
+// never decreases when any single criterion increases.
+export function combineScore(breakdown: ScoreBreakdown): number {
+  let weighted = 0;
+  let weights = 0;
+  for (const key of Object.keys(SCORE_WEIGHTS) as Criterion[]) {
+    const value = breakdown[key];
+    if (value === null) continue;
+    weighted += SCORE_WEIGHTS[key] * value;
+    weights += SCORE_WEIGHTS[key];
+  }
+  return (weighted / weights) * 100;
 }
 
-// Largest score any extension of a partial schedule could reach: assume every remaining
-// course gets placed and every soft criterion is perfect. Used by the search to prune
-// branches that cannot crack the current top-K (branch and bound).
-export function optimisticBound(
-  placedCourses: number,
-  remainingCourses: number,
-  totalCourses: number,
-): number {
-  const maxCoverage = totalCourses === 0 ? 0 : (placedCourses + remainingCourses) / totalCourses;
-  return (
-    SCORE_WEIGHTS.coverage * maxCoverage +
-    SCORE_WEIGHTS.gaps +
-    SCORE_WEIGHTS.daysOff +
-    SCORE_WEIGHTS.timeOfDay +
-    SCORE_WEIGHTS.delivery
-  );
+export function scoreSchedule(entries: ScheduleEntry[], filters: ScheduleFilters): ScoreResult {
+  const facts = scheduleFacts(entries);
+  const breakdown: ScoreBreakdown = {
+    days: daysScore(facts.daysWithClasses),
+    spacing: spacingScore(facts, filters),
+    timeOfDay: timeOfDayScore(entries, filters),
+    delivery: deliveryScore(facts, filters),
+  };
+  return { score: combineScore(breakdown), breakdown };
 }

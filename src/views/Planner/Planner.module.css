@@ -1,0 +1,36 @@
+.layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.switch {
+  display: none;
+}
+
+.setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.results {
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .switch {
+    display: block;
+  }
+
+  .layout[data-pane='results'] .setup,
+  .layout[data-pane='setup'] .results {
+    display: none;
+  }
+}

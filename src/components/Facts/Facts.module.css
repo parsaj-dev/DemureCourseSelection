@@ -1,0 +1,37 @@
+.root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 0;
+}
+
+.cell dt {
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.cell dd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+
+.root[data-brief] {
+  gap: 8px 20px;
+}
+
+.root[data-brief] .cell dd {
+  font-size: 0.92rem;
+}
+
+.note {
+  font-size: 0.78rem;
+  font-weight: 450;
+  color: var(--ink-3);
+}

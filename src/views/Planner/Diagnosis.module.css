@@ -1,0 +1,37 @@
+.root {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
+  border-radius: var(--radius);
+  background: var(--warn-soft);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.root[data-bare] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+}
+
+.icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--warn);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.body ul {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}

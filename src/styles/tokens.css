@@ -1,0 +1,83 @@
+/* Design tokens. Mantine switches color scheme by setting data-mantine-color-scheme on the
+   root element, so the dark values hang off the same attribute. */
+
+:root {
+  --font-ui: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, 'Times New Roman', serif;
+
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --surface-2: #faf8f4;
+  --ink: #1e2230;
+  --ink-2: #474d5d;
+  --ink-3: #636978;
+  --line: #e3dfd6;
+  --line-strong: #cdc7ba;
+  --accent: #6d4b8d;
+  --accent-ink: #ffffff;
+  --accent-soft: #efe8f4;
+  --good: #2a7354;
+  --warn: #99590f;
+  --warn-soft: #fbf1e0;
+  --bad: #b23f37;
+  --shadow: 0 1px 2px rgb(30 34 48 / 6%), 0 8px 24px rgb(30 34 48 / 6%);
+
+  /* One hue per course. Blocks use a tint of it as fill and the full hue as an edge. */
+  --course-0: #7a4e9e;
+  --course-1: #1c7474;
+  --course-2: #b04f2b;
+  --course-3: #2f62b0;
+  --course-4: #63721b;
+  --course-5: #ad3767;
+  --course-6: #996100;
+  --course-7: #4f5d75;
+  --course-tint: 14%;
+
+  --radius: 10px;
+  --header-height: 60px;
+}
+
+:root[data-mantine-color-scheme='dark'] {
+  --bg: #15141a;
+  --surface: #1d1c23;
+  --surface-2: #24232b;
+  --ink: #eceaf2;
+  --ink-2: #bcb9c7;
+  --ink-3: #9794a5;
+  --line: #302e39;
+  --line-strong: #454252;
+  --accent: #c7a6de;
+  --accent-ink: #1b1522;
+  --accent-soft: #2e2639;
+  --good: #7fcfa6;
+  --warn: #e6b45c;
+  --warn-soft: #33290f;
+  --bad: #f0958c;
+  --shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 8px 24px rgb(0 0 0 / 25%);
+
+  --course-0: #c7a6de;
+  --course-1: #6cc5c0;
+  --course-2: #eb9c79;
+  --course-3: #8fb1f0;
+  --course-4: #b9c76a;
+  --course-5: #ee8fb5;
+  --course-6: #e2b458;
+  --course-7: #a8b3cc;
+  --course-tint: 22%;
+}
+
+/* Point Mantine's own surface variables at the tokens so its components sit on the same
+   paper as everything else. */
+:root,
+:root[data-mantine-color-scheme='dark'] {
+  --mantine-color-body: var(--bg);
+  --mantine-color-text: var(--ink);
+  --mantine-color-dimmed: var(--ink-3);
+  --mantine-color-default: var(--surface);
+  --mantine-color-default-hover: var(--surface-2);
+  --mantine-color-default-border: var(--line-strong);
+  --mantine-color-default-color: var(--ink);
+  --mantine-color-anchor: var(--accent);
+  --mantine-color-error: var(--bad);
+  --mantine-color-placeholder: var(--ink-3);
+}

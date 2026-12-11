@@ -1,0 +1,89 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  max-width: 46rem;
+  padding: 16px 0;
+  line-height: 1.6;
+}
+
+.root h1 {
+  margin-top: 6px;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  font-weight: 580;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+.lede {
+  margin-top: 14px;
+  font-size: 1.06rem;
+  color: var(--ink-2);
+}
+
+.root section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.root h2 {
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+.root section > p {
+  color: var(--ink-2);
+}
+
+.steps,
+.limits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--ink-2);
+}
+
+.steps strong {
+  color: var(--ink);
+}
+
+.steps li::marker {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.table td:first-child {
+  font-weight: 600;
+}
+
+.foot {
+  color: var(--ink-3);
+}
