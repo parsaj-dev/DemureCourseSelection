@@ -1,0 +1,182 @@
+.root {
+  --hour-height: var(--timetable-hour, 54px);
+  --gutter: 52px;
+
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.root[data-compact] {
+  --hour-height: 22px;
+  --gutter: 0px;
+}
+
+.head,
+.body {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--days), minmax(0, 1fr));
+}
+
+.head {
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+}
+
+.day {
+  padding: 8px 4px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.root[data-compact] .day {
+  padding: 4px 2px;
+  font-size: 0.66rem;
+}
+
+.body {
+  position: relative;
+  height: calc(var(--hours) * var(--hour-height));
+}
+
+.gutter {
+  display: flex;
+  flex-direction: column;
+}
+
+.root[data-compact] .gutter {
+  visibility: hidden;
+}
+
+.hour {
+  flex: 1;
+  position: relative;
+}
+
+.hour span {
+  position: absolute;
+  top: 3px;
+  right: 8px;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+/* Hour lines are drawn as a repeating background so the columns stay plain positioned
+   boxes with no per-hour elements. */
+.column {
+  position: relative;
+  border-left: 1px solid var(--line);
+  background-image: linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 100% var(--hour-height);
+  background-position: 0 -1px;
+}
+
+.root[data-compact] .column:first-of-type {
+  border-left: 0;
+}
+
+.block {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  overflow: hidden;
+  border-radius: 6px;
+  border-left: 3px solid var(--hue);
+  background: color-mix(in srgb, var(--hue) var(--course-tint), var(--surface));
+  color: var(--ink);
+  line-height: 1.25;
+  transition: opacity 120ms ease;
+}
+
+/* Online meetings get a dashed edge and a striped fill, so the difference does not rest on
+   color alone. */
+.block[data-online] {
+  border-left-style: dashed;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--surface) 45%, transparent) 6px 12px
+  );
+}
+
+.block[data-dim] {
+  opacity: 0.35;
+}
+
+.block[data-short] {
+  padding-top: 3px;
+  padding-bottom: 2px;
+}
+
+.code {
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.time,
+.detail {
+  font-size: 0.72rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.root[data-compact] .block {
+  left: 2px;
+  right: 2px;
+  padding: 2px 3px;
+  border-left-width: 2px;
+  border-radius: 4px;
+}
+
+.root[data-compact] .code {
+  font-size: 0.56rem;
+  letter-spacing: -0.01em;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+@media (max-width: 720px) {
+  .root:not([data-compact]) {
+    --gutter: 40px;
+  }
+}
+
+@media (max-width: 640px) {
+  .root:not([data-compact]) {
+    --gutter: 38px;
+  }
+
+  .hour span {
+    right: 4px;
+    font-size: 0.62rem;
+  }
+
+  .time,
+  .detail {
+    display: none;
+  }
+
+  .block {
+    padding: 4px;
+  }
+
+  .code {
+    font-size: 0.62rem;
+    overflow: hidden;
+  }
+}
