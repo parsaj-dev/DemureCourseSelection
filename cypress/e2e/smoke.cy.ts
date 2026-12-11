@@ -75,7 +75,7 @@ describe('DemureCS', () => {
   it('imports pasted CSV rows', () => {
     cy.contains('button', 'Add my own courses').click();
     cy.contains('[role="tab"]', 'Paste').click();
-    cy.get('textarea').type(
+    cy.get('textarea[placeholder^="Paste rows"]').type(
       'Course,Code,Section,Day,Start,End,Delivery\nIntro to Testing,QA 101,A01,Monday,09:00,10:00,In-person',
       { delay: 0 },
     );
