@@ -76,16 +76,26 @@ describe('scheduleStore', () => {
     });
   });
 
-  it('re-ranks after a preference changes and keeps viewing the same schedule at its new index', () => {
+  it('goes back to the new best schedule after a preference changes', () => {
     const store = getState();
     store.loadCourses(courses);
-    const viewing = currentSignature();
-    expect(getState().currentIndex).toBe(0);
+    store.setIndex(1);
 
     store.setFilters({ ...defaultFilters, delivery: 'online' });
 
     expect(signatures()).toEqual(['A2-B1', 'A1-B1']);
-    expect(getState().currentIndex).toBe(1);
+    expect(getState().currentIndex).toBe(0);
+  });
+
+  it('keeps viewing the same schedule when one of its sections is pinned', () => {
+    const store = getState();
+    store.loadCourses(courses);
+    store.setIndex(1);
+    const viewing = currentSignature();
+    const pinned = getState().result!.schedules[1].entries.find((e) => e.course.id === 'A')!;
+
+    store.toggleLock('A', pinned.section.id);
+
     expect(currentSignature()).toBe(viewing);
   });
 

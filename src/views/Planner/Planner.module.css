@@ -13,13 +13,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-  position: sticky;
-  top: calc(var(--header-height) + 24px);
-  max-height: calc(100dvh - var(--header-height) - 48px);
-  overflow-y: auto;
-  /* Room for focus rings and the scrollbar without clipping the cards. */
-  padding: 2px;
-  margin: -2px;
 }
 
 .results {
@@ -34,12 +27,6 @@
 
   .switch {
     display: block;
-  }
-
-  .setup {
-    position: static;
-    max-height: none;
-    overflow: visible;
   }
 
   .layout[data-pane='results'] .setup,

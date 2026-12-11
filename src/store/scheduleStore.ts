@@ -57,8 +57,9 @@ interface PersistedState {
 
 const now = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
 
-// Run the engine for a set of inputs. When a ranking was already showing, stay on the same
-// schedule if it survived the change (pinning a section should not throw you back to #1).
+// Run the engine for a set of inputs. Normally the view goes back to the new best schedule.
+// When `previous` is given, it stays on the schedule that was showing if that one survived:
+// pinning a section of the timetable you are looking at should not throw you back to #1.
 function rank(inputs: Inputs, previous?: ScheduleState) {
   if (inputs.selectedCourseIds.size === 0) {
     return { result: null, searchMs: 0, currentIndex: 0 };
@@ -115,10 +116,13 @@ export const useScheduleStore = create<ScheduleState>()(
   persist(
     (set) => {
       // Apply a change to the inputs and re-rank in the same update.
-      const update = (change: (state: ScheduleState) => Partial<Inputs>) =>
+      const update = (change: (state: ScheduleState) => Partial<Inputs>, keepPosition = false) =>
         set((state) => {
           const changed = change(state);
-          return { ...changed, ...rank({ ...state, ...changed }, state) };
+          return {
+            ...changed,
+            ...rank({ ...state, ...changed }, keepPosition ? state : undefined),
+          };
         });
 
       return {
@@ -190,9 +194,9 @@ export const useScheduleStore = create<ScheduleState>()(
             if (locks[courseId] === sectionId) delete locks[courseId];
             else locks[courseId] = sectionId;
             return { locks };
-          }),
+          }, true),
 
-        clearLocks: () => update(() => ({ locks: {} })),
+        clearLocks: () => update(() => ({ locks: {} }), true),
 
         toggleFavorite: (schedule) =>
           set((state) => {
